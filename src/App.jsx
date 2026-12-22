@@ -2891,6 +2891,347 @@ SiO₂:Na₂O modulus: 2.0–3.5 (as required) | Baumé: 40–42°Be (density 1.
 APPLICATIONS: Adhesives (corrugated box), silica gel precursor, concrete waterproofing, detergent builder, paper coating`,
       equipment:["High-temperature furnace 1500°C","Autoclave (pressure vessel, 10 bar)","Steam system","Plate-and-frame filter","Baumé/density meter","Atomic absorption for metals","Refractometer"] },
 
+    { id:"ce23", name:"Bioethanol from Molasses (Fuel Ethanol, EBP Grade)", sub:"C-heavy / B-heavy cane molasses, continuous fermentation, MPR distillation + molecular sieve, IS 15464", score:89, tags:["bioethanol","molasses","fuel ethanol","EBP","distillery"], free:false, proLocked:true,
+      ingredients:[
+        {n:"Cane Molasses C-heavy (40–45% fermentable sugars)", p:24,    c:9},
+        {n:"Process Water (dilution)",                         p:75.75, c:0.05},
+        {n:"Sulphuric Acid (pH control)",                      p:0.1,   c:10},
+        {n:"Urea / DAP (yeast nutrient)",                      p:0.1,   c:30},
+        {n:"Yeast — Saccharomyces cerevisiae (active dry)",    p:0.02,  c:400},
+        {n:"Antifoam (polyglycol / silicone)",                 p:0.03,  c:180},
+      ],
+      process:`BASIS: 100 kg fermenter feed (wash). Yield ~225–240 L absolute alcohol per MT C-heavy molasses; ~300–320 L/MT B-heavy molasses.
+
+STAGE 1 — MOLASSES RECEIPT & PREPARATION
+Store molasses in MS tanks with temperature monitoring (avoid >45°C, Maillard degradation and foaming). Check Brix (80–88°Bx), TRS (total reducing sugars) and sludge/ash. Optional clarification: dilute to 40°Bx, acidify to pH 4.0–4.5 with H₂SO₄, heat to 70–80°C and settle/centrifuge to remove calcium salts and sludge (reduces scaling in columns).
+
+STAGE 2 — YEAST PROPAGATION
+Prepare diluted molasses at 10–12°Bx, pH 4.8–5.0, add urea/DAP. Propagate yeast in 2–3 stages (lab → pre-fermenter → propagation vessel) at 30–32°C with sterile air sparging until cell count >200 million/mL and budding >20%.
+
+STAGE 3 — FERMENTATION (continuous or fed-batch)
+Diluted wash: 20–25% w/v molasses (fermentable sugar 14–16%). Conditions: 32–34°C (plate heat exchanger cooling, fermentation is exothermic), pH 4.5–5.0, 24–30 h residence. Final alcohol 8–10% v/v (high-gravity / thermotolerant yeast up to 12% v/v). Fermentation efficiency 88–92%. CO₂ is scrubbed to recover entrained alcohol; can be sold to a CO₂ bottling plant.
+
+STAGE 4 — YEAST SEPARATION & RECYCLE
+Centrifuge fermented wash; recycle 60–70% of yeast cream after acid treatment (pH 2.5–3.0, 1–2 h) to control bacterial contamination.
+
+STAGE 5 — MULTI-PRESSURE (MPR) DISTILLATION
+Analyser (stripping) column under vacuum (~0.3 bar) strips alcohol from wash; degasifier removes CO₂/aldehydes. Rectifier column under pressure (~2.5–3 bar) concentrates to Rectified Spirit 94.5–95% v/v; its overhead vapour reboils the analyser (energy integration, steam ~2.2–2.6 kg/L). Draw fusel oil from rectifier side stream and wash in a decanter; technical alcohol / heads cut removed.
+
+STAGE 6 — DEHYDRATION (Molecular Sieve)
+Superheated RS vapour passes through twin 3A zeolite molecular sieve beds (PSA, one adsorbing while other regenerates under vacuum). Product: anhydrous ethanol ≥99.6% v/v. Regeneration stream (~70–80% alcohol) recycled to rectifier.
+
+STAGE 7 — SPENT WASH MANAGEMENT (ZLD mandatory)
+Spent wash 8–12 L per L alcohol, COD 80,000–120,000 mg/L. Options: (a) multi-effect evaporation to 55–60% solids + incineration boiler (generates steam, potash-rich ash); (b) biomethanation + MEE + composting with press mud. Condensate polished (CPU) and reused as process water.
+
+SPECIFICATIONS — Anhydrous ethanol for blending (IS 15464, verify current revision):
+Ethanol + higher saturated alcohols: ≥99.5% v/v | Water: ≤0.4% v/v | Methanol: ≤300 mg/L | Acidity (as acetic acid): ≤30 mg/L | Copper: ≤0.1 mg/kg | Residue on evaporation: ≤5 mg/100 mL | Appearance: clear, free of suspended matter
+
+KEY CONTROLS: Contamination (lactic/acetic bacteria) — monitor volatile acidity of wash; molasses quality (unfermentable sugars, ash); column scaling (calcium) — clarification and periodic CIP.
+
+LICENSING (India): State Excise licence, PESO for storage, CPCB/SPCB consent with ZLD, OMC tender registration for EBP supply.`,
+      equipment:["Molasses storage tanks with weighing","Molasses clarifier / centrifuge","Yeast propagation vessels (SS, aerated)","Fermenters (MS epoxy-lined or SS) with PHE cooling","CO₂ scrubber","Yeast separator centrifuge","MPR distillation — analyser, degasifier, rectifier, fusel oil column","Molecular sieve dehydration unit (3A zeolite, twin bed)","Multi-effect evaporator + incineration boiler (ZLD)","Cooling tower, DM plant, CPU","GC for ethanol / methanol / fusel","Karl Fischer titrator, hydrometer"] },
+
+    { id:"ce24", name:"Bioethanol from Grains (Maize / Broken Rice) with DDGS", sub:"Dry milling, jet-cook liquefaction, SSF fermentation, MPR distillation, molecular sieve, DDGS recovery", score:90, tags:["bioethanol","grain","maize","rice","DDGS","fuel ethanol"], free:false, proLocked:true,
+      ingredients:[
+        {n:"Maize / Broken Rice (hammer-milled 2–3 mm)",           p:30,    c:22},
+        {n:"Process Water + Thin Stillage Backset",                p:69.73, c:0.05},
+        {n:"Alpha-Amylase (thermostable, liquefaction)",           p:0.02,  c:900},
+        {n:"Glucoamylase (saccharification)",                      p:0.05,  c:600},
+        {n:"Yeast — Saccharomyces cerevisiae (active dry)",        p:0.02,  c:400},
+        {n:"Urea (nitrogen source)",                               p:0.06,  c:25},
+        {n:"Sulphuric Acid / Caustic (pH control)",                p:0.1,   c:15},
+        {n:"Antifoam",                                             p:0.02,  c:180},
+      ],
+      process:`BASIS: 100 kg mash at ~30% solids. Yield: maize ~380–400 L AA/MT (starch 62–68%); broken rice ~440–470 L AA/MT (starch 70–75%). DDGS: ~300–320 kg/MT maize; ~280–300 kg/MT rice.
+
+STAGE 1 — GRAIN HANDLING & MILLING
+Receive grain, pre-clean (destoner, magnetic separator, sieve). Hammer mill through 2–3 mm screen. Finer grind = higher yield but harder solid–liquid separation later.
+
+STAGE 2 — SLURRY & PRE-LIQUEFACTION
+Mix flour with process water and 30–40% thin stillage backset to 30–32% dry solids. Adjust pH 5.5–6.0, add thermostable α-amylase (part dose). Hold at 85–90°C for 30–45 min.
+
+STAGE 3 — JET COOKING & LIQUEFACTION
+Jet cooker with live steam at 105–110°C for 5–10 min (gelatinises starch, sterilises mash). Flash to 85–95°C, add remaining α-amylase, liquefy 90–120 min to DE 12–18. Check viscosity and iodine test (no blue).
+
+STAGE 4 — SACCHARIFICATION & FERMENTATION (SSF)
+Cool via PHE to 32°C, adjust pH 4.2–4.5, add glucoamylase, yeast and urea directly into fermenter (simultaneous saccharification & fermentation). Ferment 55–65 h at 30–33°C. Final beer 12–14% v/v ethanol. Residual starch <1%, residual glucose <0.2%.
+
+STAGE 5 — DISTILLATION & DEHYDRATION
+Beer column (vacuum) → rectifier (pressure) → rectified spirit 94.5–95% v/v → molecular sieve PSA to ≥99.6% v/v. Steam ~2.4–3.0 kg/L AA including evaporation.
+
+STAGE 6 — STILLAGE PROCESSING & DDGS
+Whole stillage → decanter centrifuge → wet cake (32–35% solids) + thin stillage. Thin stillage: 30–40% recycled as backset; rest concentrated in MEE to syrup (30–35% solids). Optional corn oil recovery from syrup by centrifuge (0.6–0.8% on maize). Mix wet cake + syrup and dry in rotary steam-tube / flash dryer to DDGS at 10–12% moisture. Process is effectively ZLD (condensate recycled).
+
+SPECIFICATIONS:
+Ethanol — as per IS 15464 (≥99.5% v/v, water ≤0.4% v/v, methanol ≤300 mg/L, acidity ≤30 mg/L as acetic acid).
+DDGS (maize) — Protein 26–30%, Fat 8–11% (lower if oil extracted), Fibre 7–9%, Moisture ≤12%, Aflatoxin within FSSAI/BIS feed limits (screen incoming grain).
+
+KEY CONTROLS: Mycotoxin screening of grain; enzyme dosing vs DE; bacterial contamination (lactic acid <0.3%); DDGS dryer temperature (avoid scorching / dark colour, protein damage).
+
+LICENSING (India): State Excise licence, SPCB consent (grain distilleries require ZLD), FCI/market grain procurement, OMC EBP registration.`,
+      equipment:["Grain silos with pre-cleaner and destoner","Hammer mill (2–3 mm screen)","Slurry tank with agitator","Jet cooker + flash vessel","Liquefaction tanks","Fermenters (SS) with PHE cooling","Beer well","MPR distillation (beer column, rectifier)","Molecular sieve dehydration unit","Decanter centrifuge","Multi-effect evaporator","Rotary steam-tube / flash dryer (DDGS)","GC, HPLC (sugars/organic acids), moisture analyser"] },
+
+    { id:"ce25", name:"Biodiesel from Animal Tallow (FAME)", sub:"Melting & pre-treatment, acid esterification of FFA, base transesterification, IS 15607 / EN 14214", score:87, tags:["biodiesel","tallow","FAME","animal fat","biofuel"], free:false, proLocked:true,
+      ingredients:[
+        {n:"Animal Tallow (rendered, FFA 2–8%)",          p:79.5, c:75},
+        {n:"Methanol (anhydrous 99.9%)",                 p:17,   c:38},
+        {n:"Sulphuric Acid 98% (esterification catalyst)",p:0.4,  c:10},
+        {n:"Sodium Methylate 30% in methanol",           p:1.2,  c:85},
+        {n:"Phosphoric Acid (for neutralisation)",       p:0.2,  c:45},
+        {n:"Water (wash)",                               p:1.7,  c:0.05},
+      ],
+      process:`BASIS: 100 kg total charge. FAME yield ~95–97% on refined fat (after esterification). Crude glycerol ~10–11 kg per 100 kg fat.
+
+STAGE 1 — MELTING & PRE-TREATMENT
+Tallow is solid at room temperature (melting point 40–48°C). Melt in steam-coil tanks at 55–65°C. Filter (bag/candle filter) to remove meat residues, bone particles and insolubles. Degum with 0.1–0.2% phosphoric acid if phosphorus is high. Dry under vacuum at 90–105°C to moisture <0.1% (water kills the base catalyst and forms soap).
+
+STAGE 2 — ACID ESTERIFICATION (if FFA >1%)
+Charge dry tallow, methanol (20:1 molar to FFA, or ~15–20% w/w on fat) and H₂SO₄ (1–2% w/w on FFA content, minimum 0.5% on fat). React at 60–65°C under reflux, 1–2 h, with good agitation. Target FFA <0.5%. Settle and remove methanol/water/acid layer (or neutralise). Repeat step if FFA remains high.
+
+STAGE 3 — TRANSESTERIFICATION
+Add methanol (6:1 molar to triglyceride, ~20% w/w) and sodium methylate (0.8–1.0% NaOMe on fat). React at 60–65°C for 60–90 min. Keep reaction mass above 55°C throughout to avoid fat solidification. Two-stage reaction (with intermediate glycerol removal) gives ester content >97%.
+
+STAGE 4 — GLYCEROL SEPARATION
+Settle 1–2 h at 55–60°C (or centrifuge). Bottom layer: crude glycerol (to glycerol purification). Top: crude FAME.
+
+STAGE 5 — METHANOL RECOVERY
+Flash and vacuum-strip methanol from both phases (65–80°C); rectify to >99.8% and recycle.
+
+STAGE 6 — NEUTRALISATION, WASHING & DRYING
+Neutralise residual catalyst with dilute phosphoric acid. Wash 2–3× with warm water (55–60°C) to remove soap, glycerol and salts. Vacuum dry to water <300 ppm. Optional: vacuum distillation of FAME (180–220°C, 2–5 mbar) for light colour and low sulphur/sterol glucosides.
+
+STAGE 7 — COLD-FLOW HANDLING
+Tallow FAME is highly saturated: cloud point +12 to +16°C, CFPP +10 to +14°C. Store in heated/insulated tanks; use cold-flow improver additives, winterisation (fractional crystallisation) or blend with vegetable-oil FAME for winter supply.
+
+SPECIFICATIONS (IS 15607 / EN 14214 key limits):
+Ester content: ≥96.5% | Acid value: ≤0.5 mg KOH/g | Water: ≤500 mg/kg | Free glycerol: ≤0.02% | Total glycerol: ≤0.25% | Methanol: ≤0.2% | Flash point: ≥120°C | Sulphur: ≤10 mg/kg | Oxidation stability (110°C): ≥8 h (add antioxidant if needed) | Density @15°C: 860–900 kg/m³
+
+KEY CONTROLS: FFA and moisture of every lot; sulphur and polyethylene contamination in tallow; maintain temperature to avoid solidification in lines (steam tracing).`,
+      equipment:["Heated tallow storage tanks (steam coils)","Bag / candle filter","Vacuum dryer (pre-treatment)","Esterification reactor (SS 316, acid-resistant)","Transesterification reactor (SS, jacketed)","Glycerol settler / centrifuge","Methanol recovery & rectification column","Wash column / static mixer + settler","Vacuum dryer (FAME)","Optional FAME vacuum distillation unit","Heated, insulated FAME storage","GC (ester content, glycerides), KF titrator, acid value titration, Rancimat"] },
+
+    { id:"ce26", name:"Biodiesel from Waste / Used Cooking Oil (UCO)", sub:"Filtration, bleaching, two-step esterification + transesterification, RUCO feedstock, IS 15607", score:88, tags:["biodiesel","UCO","used cooking oil","RUCO","waste oil","FAME"], free:false, proLocked:true,
+      ingredients:[
+        {n:"Used Cooking Oil (filtered, FFA 3–8%)",        p:78.5, c:55},
+        {n:"Methanol (anhydrous 99.9%)",                  p:18,   c:38},
+        {n:"Sulphuric Acid 98% (esterification catalyst)",p:0.5,  c:10},
+        {n:"Sodium Methylate 30% in methanol",            p:1.2,  c:85},
+        {n:"Bleaching Earth (activated clay)",            p:0.6,  c:30},
+        {n:"Phosphoric Acid (for neutralisation)",        p:0.2,  c:45},
+        {n:"Antioxidant (TBHQ)",                          p:0.03, c:900},
+        {n:"Water (wash)",                                p:0.97, c:0.05},
+      ],
+      process:`BASIS: 100 kg total charge. FAME yield ~92–95% on cleaned UCO. Collect UCO under FSSAI RUCO (Repurpose Used Cooking Oil) through registered aggregators; keep lot traceability.
+
+STAGE 1 — RECEIPT & CLEANING
+Test each lot: FFA, moisture, total polar compounds (TPC), insolubles, iodine value. Heat to 60°C and settle 12–24 h; decant water and sediment. Filter through 50 → 10 micron filters to remove food particles and carbonised matter.
+
+STAGE 2 — DRYING & BLEACHING
+Vacuum dry at 105–110°C to moisture <0.1%. Treat with 0.5–1.0% activated bleaching earth at 90–100°C, 30 min under vacuum (removes polymers, colour bodies, soaps and trace metals). Filter in pressure leaf filter.
+
+STAGE 3 — ACID ESTERIFICATION (FFA reduction)
+Methanol 20:1 molar to FFA (~12–15% w/w) + H₂SO₄ 1–2% on FFA (≥0.5% on oil). 60–65°C, 1–2 h reflux. Target FFA <0.5%. Separate the methanol–water–acid phase. For FFA >15%, use the acid-oil route instead.
+
+STAGE 4 — TRANSESTERIFICATION
+Methanol 6:1 molar to oil (~20% w/w) + sodium methylate 0.8–1.2% (higher dose compensates residual acidity). 60–65°C, 60–90 min; two-stage reaction for ester content >97%.
+
+STAGE 5 — SEPARATION & METHANOL RECOVERY
+Settle/centrifuge crude glycerol (to purification). Strip methanol from FAME and glycerol under vacuum; rectify and recycle.
+
+STAGE 6 — PURIFICATION
+Neutralise with dilute phosphoric acid; water wash 2–3× at 50–55°C (or dry wash with adsorbent / ion-exchange resin). Vacuum dry to <300 ppm water. Recommended: vacuum distillation of FAME (2–5 mbar, 180–220°C) — UCO FAME is often dark and has polymerised material and low oxidation stability; distillation fixes colour, sulphur and polymer content.
+
+STAGE 7 — STABILISATION
+Dose antioxidant (TBHQ / BHT, 200–500 ppm) to meet oxidation stability ≥8 h. Store under nitrogen blanket in clean, dry tanks.
+
+SPECIFICATIONS (IS 15607 / EN 14214 key limits):
+Ester content: ≥96.5% | Acid value: ≤0.5 mg KOH/g | Water: ≤500 mg/kg | Free glycerol: ≤0.02% | Total glycerol: ≤0.25% | Flash point: ≥120°C | Sulphur: ≤10 mg/kg | Oxidation stability: ≥8 h | Polyunsaturated (≥4 double bonds) methyl esters: ≤1%
+
+KEY CONTROLS: Lot-to-lot FFA variation — adjust acid catalyst and methanol; TPC/polymers (high TPC lowers yield and stability); avoid mixing animal-fat UCO without checking cold-flow properties.`,
+      equipment:["UCO receiving tanks with heating & settling","Coarse + fine filtration (50/10 micron)","Vacuum dryer","Bleaching vessel + pressure leaf filter","Esterification reactor (SS 316)","Transesterification reactor","Glycerol settler / centrifuge","Methanol recovery column","Wash / dry-wash column","FAME vacuum distillation unit (recommended)","Nitrogen-blanketed storage","GC, KF titrator, Rancimat, TPC meter"] },
+
+    { id:"ce27", name:"Biodiesel from Acid Oil (High-FFA Feedstock)", sub:"Acid oil from soapstock (FFA 50–80%), continuous esterification, transesterification, FAME distillation", score:86, tags:["biodiesel","acid oil","high FFA","soapstock","FAME"], free:false, proLocked:true,
+      ingredients:[
+        {n:"Acid Oil (FFA 60–75%, from soapstock splitting)", p:76,  c:50},
+        {n:"Methanol (anhydrous 99.9%)",                      p:21,  c:38},
+        {n:"Sulphuric Acid 98% (esterification catalyst)",    p:1.2, c:10},
+        {n:"Sodium Methylate 30% in methanol",                p:0.6, c:85},
+        {n:"Sodium Hydroxide (neutralisation)",               p:0.3, c:45},
+        {n:"Water (wash)",                                    p:0.9, c:0.05},
+      ],
+      process:`BASIS: 100 kg total charge. Distilled FAME yield ~85–90% on acid oil; distillation residue (pitch) 6–10%. Acid oil is the low-cost by-product of edible oil refining (soapstock split with H₂SO₄) — rich in FFA, with moisture, sulphur, phosphatides and colour bodies.
+
+STAGE 1 — FEED PRE-TREATMENT
+Test FFA, moisture, MIU (moisture, impurities, unsaponifiables), sulphur. Heat to 70–80°C, settle and drain acidic water. Wash with hot water to remove residual mineral acid and sulphates. Vacuum dry to <0.2% moisture.
+
+STAGE 2 — ESTERIFICATION OF FFA (main reaction)
+Option A — Homogeneous acid catalyst: methanol 6–10:1 molar to FFA + H₂SO₄ 1.5–2% w/w. 65–70°C (or 90–110°C under 3–4 bar), 2–3 h. Water formed limits conversion → run in 2–3 stages with methanol/water removal between stages, or continuous column with methanol vapour stripping water. Target acid value <2 mg KOH/g.
+Option B — Solid acid catalyst (sulfonated ion-exchange resin) in packed-bed reactor at 70–90°C — no neutralisation, less effluent.
+Option C — Glycerolysis: react FFA with crude glycerol at 200–230°C under vacuum with zinc catalyst to form glycerides, then do base transesterification (uses own by-product glycerol, low methanol).
+
+STAGE 3 — NEUTRALISATION & PHASE SEPARATION
+Neutralise residual acid catalyst with NaOH/methanol. Separate methanol–water phase; recover methanol by distillation (water–methanol column).
+
+STAGE 4 — TRANSESTERIFICATION OF RESIDUAL GLYCERIDES
+Add methanol (6:1 on remaining glycerides) and sodium methylate 0.3–0.6%. 60–65°C, 1 h. Separate crude glycerol.
+
+STAGE 5 — WASHING & DRYING
+Water wash to remove soap and salts; vacuum dry.
+
+STAGE 6 — FAME VACUUM DISTILLATION (essential)
+Distil at 180–230°C, 1–5 mbar (wiped/short-path or packed column). Removes colour, unsaponifiables, sulphur compounds and polymers; meets colour and sulphur limits. Bottoms (pitch) sold as fuel or for fatty acid recovery.
+
+SPECIFICATIONS (IS 15607 / EN 14214 key limits):
+Ester content: ≥96.5% | Acid value: ≤0.5 mg KOH/g | Water: ≤500 mg/kg | Sulphur: ≤10 mg/kg (distillation critical) | Total glycerol: ≤0.25% | Flash point: ≥120°C | Oxidation stability: ≥8 h
+
+KEY CONTROLS: Water removal during esterification (equilibrium-limited); sulphur from soapstock splitting; corrosion — SS 316L / alloy for acid sections; effluent (acidic methanol–water) treatment.`,
+      equipment:["Acid oil receiving & settling tanks","Hot water wash vessel","Vacuum dryer","Esterification reactors (SS 316L, multi-stage) or resin packed bed","Methanol–water separation column","Transesterification reactor","Glycerol separator","Wash column + vacuum dryer","FAME vacuum distillation (short-path / packed column)","Thermic fluid heater","Acid value titration, GC, sulphur analyser (UV-fluorescence/XRF)"] },
+
+    { id:"ce28", name:"Glycerol Purification (Crude Biodiesel Glycerol → Technical & IP/USP Grade)", sub:"Acidulation, methanol recovery, salt removal, vacuum distillation, carbon bleaching, ion exchange", score:87, tags:["glycerol","glycerine","purification","biodiesel by-product","USP"], free:false, proLocked:true,
+      ingredients:[
+        {n:"Crude Glycerol (50–80%, from biodiesel)",     p:96,  c:12},
+        {n:"Phosphoric Acid 85% (acidulation)",           p:1.5, c:45},
+        {n:"Sodium Hydroxide (neutralisation)",           p:0.5, c:45},
+        {n:"Activated Carbon (powdered, bleaching)",      p:1.0, c:90},
+        {n:"Filter Aid (diatomaceous earth)",             p:0.5, c:40},
+        {n:"Ion Exchange Resin (consumable allowance)",   p:0.5, c:350},
+      ],
+      process:`BASIS: 100 kg charge. Crude glycerol arises at ~10 kg per 100 kg biodiesel; contains glycerol 50–80%, methanol 5–20%, soaps 5–15%, catalyst salts 2–6%, water, MONG (matter organic non-glycerol).
+Recovery: ~0.55–0.75 kg refined glycerol per kg crude (depends on crude purity).
+
+STAGE 1 — ACIDULATION (soap splitting)
+Heat crude to 60–70°C. Add acid to pH 2–3: soaps split into free fatty acids; catalyst forms salts. Phosphoric acid is preferred with KOH/KOMe catalyst (potassium phosphate by-product = fertiliser); H₂SO₄ or HCl with sodium catalyst. Settle 1–2 h: top FFA layer (recycle to biodiesel esterification), middle glycerol layer, bottom salts.
+
+STAGE 2 — NEUTRALISATION
+Neutralise glycerol layer with NaOH to pH 6.5–7.5 (prevents corrosion and acrolein/polyglycerol formation during distillation).
+
+STAGE 3 — METHANOL RECOVERY
+Flash at 70–80°C, then vacuum strip at 100–110°C. Rectify methanol to >99.5% and recycle to biodiesel plant. Residual methanol in glycerol <0.1%.
+
+STAGE 4 — SALT REMOVAL & DEWATERING
+Filter/centrifuge precipitated salts (with filter aid). Evaporate water under vacuum to obtain technical glycerol 80–88% (saleable grade for industrial use).
+
+STAGE 5 — VACUUM DISTILLATION
+Distil at 160–180°C, 5–10 mbar absolute, with stripping steam (keep bottom temperature <200°C to avoid polymerisation and acrolein). Use wiped-film or packed column. Distillate: glycerol 99%+. Residue (salts, MONG, polyglycerols) — 'glycerol foots', used as fuel or animal feed binder (if permitted).
+
+STAGE 6 — BLEACHING & POLISHING
+Treat distillate with 0.5–1% powdered activated carbon at 70–80°C, 30–60 min; filter. For IP/USP pharma grade: pass through cation + anion ion-exchange columns to remove ionic impurities and odour; final deodorisation by steam stripping under vacuum.
+
+SPECIFICATIONS:
+Technical glycerol: Glycerol 80–88%, Ash ≤7%, MONG ≤2%, Methanol ≤0.5%
+Refined glycerol (IP/USP): Assay 99.0–101.0% (anhydrous basis), Water ≤0.5%, Colour ≤10 APHA, Chlorides ≤10 ppm, Sulphated ash ≤0.01%, Heavy metals ≤5 ppm, Diethylene glycol & Ethylene glycol ≤0.10% each (must be tested every batch — critical for pharma)
+
+KEY CONTROLS: Distillation temperature (acrolein formation is toxic and odorous); complete methanol removal; DEG/EG testing for pharma; food/pharma grade from biodiesel route may need customer approval of animal/vegetable origin.`,
+      equipment:["Acidulation reactor (SS 316L / FRP-lined) with agitator","Three-phase settler / decanter","Neutralisation vessel","Methanol flash + vacuum stripping column","Filter press / centrifuge (salts)","Vacuum evaporator","Glycerol vacuum distillation (wiped-film or packed column) with steam ejector / dry vacuum pump","Carbon treatment vessel + filter","Ion exchange columns (cation/anion)","Deodoriser","GC (glycerol, DEG/EG, methanol), KF titrator, APHA colorimeter"] },
+
+    { id:"ce29", name:"Activated Carbon (Coconut Shell, Steam Activation)", sub:"Carbonisation, crushing, steam activation 850–950°C, acid wash, granular & powdered grades, IS 2752", score:88, tags:["activated carbon","coconut shell","adsorbent","GAC","PAC"], free:false, proLocked:true,
+      ingredients:[
+        {n:"Coconut Shell (dry, moisture <10%)",          p:92,  c:12},
+        {n:"Process Steam (activating agent)",            p:7.5, c:2},
+        {n:"Hydrochloric Acid (acid wash, optional)",     p:0.5, c:12},
+      ],
+      process:`BASIS: 100 kg input. Overall yield ~10–12 kg activated carbon per 100 kg dry shell (charcoal yield 25–30% on shell × activation yield 40–50% on charcoal).
+
+STAGE 1 — SHELL PREPARATION
+Source clean, mature, dry coconut shells (no fibre/coir, no kernel). Moisture <10%. Remove stones/metal.
+
+STAGE 2 — CARBONISATION (400–600°C, limited air)
+Pit kilns, drum kilns or continuous rotary/vertical retorts. Volatiles burn to supply heat; modern retorts use the off-gas for drying/boiler (avoid smoke pollution — SPCB). Product: shell charcoal, fixed carbon 75–80%, volatiles <15%, ash <3%.
+
+STAGE 3 — CRUSHING & SIZING
+Crush charcoal in roll crusher; screen to feed sizes (e.g. 4×8, 6×12, 8×30, 12×40 mesh). Fines are activated separately for powdered grades.
+
+STAGE 4 — STEAM ACTIVATION (850–950°C)
+Rotary kiln, multiple-hearth furnace or fluidised-bed activator. Superheated steam reacts with carbon (C + H₂O → CO + H₂), creating micropores. Residence time 4–12 h depending on reactor and target activity. Burn-off 40–55% gives iodine number 900–1100. Off-gas (CO + H₂) combusted for heat recovery (waste heat boiler).
+
+STAGE 5 — COOLING
+Cool under inert/steam atmosphere in water-jacketed rotary cooler to <100°C before contact with air (prevents oxidation/ignition).
+
+STAGE 6 — ACID WASH (for low-ash / food / pharma / gold recovery grades)
+Wash with 3–5% HCl at 60–80°C to dissolve ash minerals; rinse with water to neutral pH; dry in rotary dryer to moisture <5%.
+
+STAGE 7 — GRADING & MILLING
+Re-screen granular product (GAC). Mill fines in ball/air-classifier mill to PAC (e.g. 90% passing 325 mesh). De-dust and pack in 25 kg HDPE bags / 500 kg jumbo bags.
+
+ALTERNATIVE — CHEMICAL ACTIVATION (for decolourising PAC)
+Impregnate sawdust/wood with phosphoric acid (acid:wood 1–1.5:1), carbonise/activate at 400–600°C, wash to recover acid. Produces mesoporous carbon with high molasses/methylene blue value (sugar, pharma decolourisation).
+
+SPECIFICATIONS (typical coconut shell GAC; test per IS 2752 / ASTM):
+Iodine number: 900–1100 mg/g | CTC activity: 50–65% | Hardness: ≥97% | Ash: ≤3% (≤1% acid-washed) | Moisture: ≤5% | pH: 9–11 (unwashed), 6–8 (acid-washed) | Apparent density: 0.45–0.55 g/cc | Particle size: as per mesh grade (on-size ≥90%)
+
+APPLICATIONS: Drinking/industrial water treatment, gold recovery (CIP/CIL), air purification & gas masks, solvent recovery, sugar & pharma decolourisation (PAC), cigarette filters.
+
+KEY CONTROLS: Shell quality and moisture; activation temperature and steam rate (activity vs yield trade-off); cooling under inert atmosphere; dust control and spark prevention (carbon dust is combustible).`,
+      equipment:["Shell storage & dryer","Carbonisation kiln / continuous retort with off-gas burner","Roll crusher + vibrating screens","Rotary kiln / multiple-hearth / fluidised-bed activation furnace","Steam boiler + superheater","Water-jacketed rotary cooler","Acid wash tanks (FRP/rubber-lined) + rinse","Rotary dryer","Ball mill / air classifier mill (PAC)","Bag filter dust collection","Iodine number & CTC test apparatus, hardness tester, muffle furnace (ash)"] },
+
+    { id:"ce30", name:"Sulphuric Acid 98% (Contact Process, DCDA, Sulphur Burning)", sub:"Sulphur burning, V₂O₅ converter, double contact double absorption, ≥99.7% conversion, IS 266", score:90, tags:["sulphuric acid","H2SO4","contact process","DCDA","inorganic"], free:false, proLocked:true,
+      ingredients:[
+        {n:"Sulphur (molten / granular, 99.9%)",          p:32,    c:18},
+        {n:"Oxygen from Air (dried)",                    p:47.99, c:0},
+        {n:"Water (DM, absorption & dilution)",          p:20,    c:0.05},
+        {n:"V₂O₅ Catalyst (make-up, amortised)",         p:0.01,  c:1500},
+      ],
+      process:`BASIS: 100 kg of 98% H₂SO₄. Stoichiometry: S + O₂ → SO₂; SO₂ + ½O₂ ⇌ SO₃; SO₃ + H₂O → H₂SO₄. Theoretical sulphur 0.327 t per t H₂SO₄ (100%). Net heat export: ~1.1–1.3 t HP steam per t acid (often used for captive power).
+
+STAGE 1 — SULPHUR MELTING & FILTRATION
+Melt solid sulphur in steam-coil melters at 135–145°C (viscosity minimum ~140°C; never exceed ~155°C). Add lime to neutralise acidity, filter in pressure leaf filters to remove ash/carbon. Store molten sulphur in steam-jacketed tank; pump via steam-traced lines.
+
+STAGE 2 — AIR DRYING
+Ambient air is filtered and dried in a packed drying tower irrigated with 93–96% H₂SO₄ (moisture <50 mg/Nm³). Main blower pushes dried air through the plant.
+
+STAGE 3 — SULPHUR BURNING
+Atomise molten sulphur into a refractory-lined furnace with dried air at 1000–1100°C. Gas: 10–12% SO₂. Waste heat boiler cools gas to ~420°C, generating HP steam (40–60 bar).
+
+STAGE 4 — CATALYTIC CONVERSION (4-bed converter, V₂O₅ catalyst)
+Bed 1 inlet ~420°C → exothermic rise to ~600°C; gas cooled between beds (heat exchangers / superheaters / economisers) to ~430°C before each bed. Conversion after 3 beds ~95%.
+
+STAGE 5 — INTERMEDIATE ABSORPTION (DCDA)
+SO₃ absorbed in 98.3–98.5% H₂SO₄ (not in water — SO₃ + water forms acid mist). Removing SO₃ shifts equilibrium. Gas reheated and passed through Bed 4 → overall conversion ≥99.7%.
+
+STAGE 6 — FINAL ABSORPTION & ACID CIRCULATION
+Final absorption tower (98.5% acid) with candle-type mist eliminators. Acid strength maintained by adding DM water; acid cooled in anodically protected SS / alloy plate coolers. Product 98% acid drawn to storage (MS tanks acceptable for >93% acid).
+
+STAGE 7 — TAIL GAS & ENVIRONMENT
+Stack SO₂ and acid mist must meet CPCB norms for sulphuric acid plants. Tail-gas scrubber (H₂O₂ or caustic/ammonia) recommended for small plants or during start-up. Oleum (20–65% free SO₃) can be produced in an oleum tower if needed.
+
+SPECIFICATIONS — Commercial 98% (IS 266, verify grade table):
+H₂SO₄: 98.0–98.5% | Iron (Fe): ≤50 ppm | Residue on ignition: ≤0.02% | Lead, arsenic: within grade limits (low-As grade for food/pharma) | Appearance: clear, colourless to pale yellow
+
+SAFETY & COMPLIANCE: MSIHC Rules (hazardous chemical storage), Factories Act hazardous process provisions, SPCB consent, emergency SO₂/SO₃ leak plan, acid-resistant PPE, eyewash/safety showers. Never add water to concentrated acid.`,
+      equipment:["Sulphur melters (steam coil) + pressure leaf filter","Molten sulphur storage & steam-jacketed pumps","Air filter + main blower","Drying tower (acid-irrigated, packed)","Sulphur burner furnace (refractory-lined)","Waste heat boiler + steam drum","4-bed converter with V₂O₅ catalyst","Gas–gas heat exchangers, superheater, economiser","Intermediate & final absorption towers with candle mist eliminators","Anodically protected acid coolers","Acid circulation pump tanks","Tail gas scrubber + stack with SO₂ analyser","Acid strength analyser (conductivity/density)"] },
+
+    { id:"ce31", name:"Sodium Silicate — Liquid, Hydrothermal Route (Caustic + Sand)", sub:"Direct autoclave dissolution of silica sand in caustic lye, molar ratio 2.0–2.5, small–medium scale", score:86, tags:["inorganic","sodium silicate","water glass","hydrothermal","liquid"], free:false, proLocked:true,
+      ingredients:[
+        {n:"Silica Sand (fine, SiO₂ >99%, low Fe)",      p:30, c:8},
+        {n:"Caustic Soda Lye 48% (NaOH)",                p:37, c:22},
+        {n:"Water (DM)",                                 p:33, c:0.05},
+      ],
+      process:`BASIS: 100 kg charge → ~100 kg liquid sodium silicate (about 44% solids before final water adjustment). Molar ratio (SiO₂:Na₂O) of this charge ≈ 2.2. For ratios above ~2.5–2.6 (neutral grades 3.0–3.3) use the furnace fusion route (see Sodium Silicate — fusion process) or dissolve additional amorphous silica.
+
+STAGE 1 — RAW MATERIAL CHECK
+Silica sand: SiO₂ >99%, Fe₂O₃ <0.05% (iron gives yellow/green colour), particle size 100–300 micron (finer sand dissolves faster). Caustic lye 46–50% NaOH, low chloride.
+
+STAGE 2 — CHARGING
+Charge DM water and caustic lye into the autoclave, then sand under agitation. Calculate sand and caustic for target molar ratio: Ratio = (kg SiO₂ / 60) ÷ (kg Na₂O / 62), where Na₂O = NaOH × 0.775.
+
+STAGE 3 — HYDROTHERMAL DISSOLUTION
+Heat with steam jacket or direct steam to 180–200°C (10–14 bar). Agitate 4–6 h until free silica is consumed (sample and check settled sand). Reaction: 2NaOH + nSiO₂ → Na₂O·nSiO₂ + H₂O.
+
+STAGE 4 — COOLING & FILTRATION
+Flash/cool to 90–100°C. Filter hot through filter press with filter aid to remove unreacted sand and insolubles (recycle sand to next batch).
+
+STAGE 5 — STANDARDISATION
+Adjust Baumé/density with DM water: typical alkaline grade 2.0 ratio at 50–52°Bé; 2.4 ratio at 44–46°Bé. Check SiO₂ and Na₂O by titration and calculate ratio. Store in MS tanks (avoid aluminium/zinc — attacked by alkali).
+
+SPECIFICATIONS (typical liquid alkaline grade):
+Molar ratio SiO₂:Na₂O: 2.0–2.5 | Na₂O: 12–15% | SiO₂: 26–32% | Density: 1.48–1.56 g/mL (46–52°Bé) | Viscosity: 300–1500 cP (rises sharply with ratio and solids) | Fe: <50 ppm | Appearance: clear to slightly hazy, colourless to pale yellow
+
+APPLICATIONS: Detergent and soap builder, foundry core binder, cement accelerator & waterproofing, textile bleaching stabiliser, paper (de-inking, peroxide stabiliser), silica gel/precipitated silica precursor, soil stabilisation.
+
+ADVANTAGES vs FUSION: Low capital, no 1400°C furnace, lower fuel cost, suitable for 5–30 TPD plants. LIMITATION: max ratio ~2.5.
+
+SAFETY: Pressure vessel certification (IBR / PESO as applicable), caustic burns PPE, pressure relief valves, interlocks on autoclave opening.`,
+      equipment:["Pressure autoclave / reactor (MS, 15 bar design) with agitator","Steam boiler","Caustic lye storage tank + dosing pump","Sand silo + weigh hopper","Flash/cooling vessel","Filter press (with filter aid)","Standardisation tank with agitator","Baumé hydrometer / density meter","Titration set (SiO₂, Na₂O), viscometer"] },
+
   ],
 };
 
@@ -4460,7 +4801,7 @@ function ChemEngPanel({planKey, currency, onUpgrade}){
       {/* Left — locked formula list */}
       <div style={{width:260,borderRight:"1px solid #1e293b",overflowY:"auto",padding:10,flexShrink:0,display:"flex",flexDirection:"column"}}>
         <div style={{color:"#fb923c",fontWeight:800,fontSize:12,marginBottom:2}}>⚗️ ChemEng Pro</div>
-        <div style={{color:"#475569",fontSize:9,marginBottom:8}}>22 industrial manufacturing processes</div>
+        <div style={{color:"#475569",fontSize:9,marginBottom:8}}>{FORMULAS.chemeng.length} industrial manufacturing processes</div>
         <div style={{background:"#fb923c11",border:"1px solid #fb923c33",borderRadius:7,padding:"7px 9px",marginBottom:8,fontSize:10,color:"#64748b",lineHeight:1.5}}>
           🔒 <span style={{color:"#fb923c",fontWeight:700}}>Pro & Enterprise only</span> — Upgrade to access all industrial processes
         </div>
@@ -4481,7 +4822,7 @@ function ChemEngPanel({planKey, currency, onUpgrade}){
         <div style={{fontSize:48,marginBottom:14}}>⚗️</div>
         <div style={{color:"#fb923c",fontWeight:900,fontSize:20,marginBottom:8}}>ChemEng Pro</div>
         <div style={{color:"#64748b",fontSize:13,lineHeight:1.8,marginBottom:20,maxWidth:360}}>
-          22 industrial-scale manufacturing processes including polymer synthesis, epoxy & alkyd resin, cellulose ethers, biofuels, pharma APIs and more.<br/><br/>
+          {FORMULAS.chemeng.length} industrial-scale manufacturing processes including polymer synthesis, epoxy & alkyd resin, cellulose ethers, biofuels, pharma APIs and more.<br/><br/>
           <span style={{color:"#94a3b8"}}>Includes reactor parameters, process conditions, equipment specifications and engineering data.</span>
         </div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:24,maxWidth:380,width:"100%"}}>
