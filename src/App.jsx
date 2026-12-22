@@ -3243,6 +3243,31 @@ function LoginScreen({onLogin}){
         </div>
       </div>
 
+      {/* Free Formulation Guides (crawlable links for SEO) */}
+      <div style={{padding:"0 24px 56px",maxWidth:960,margin:"0 auto"}}>
+        <div style={{textAlign:"center",marginBottom:20}}>
+          <h2 style={{color:"#f1f5f9",fontSize:"clamp(18px,3.5vw,26px)",fontWeight:800,marginBottom:6}}>Free Formulation Guides</h2>
+          <p style={{color:"#64748b",fontSize:13}}>Ingredients, manufacturing process, machinery and QC tests</p>
+        </div>
+        <div style={{display:"flex",flexWrap:"wrap",gap:8,justifyContent:"center"}}>
+          {[
+            ["/formulations/tile-adhesive","Tile Adhesive"],
+            ["/formulations/wall-putty","Wall Putty"],
+            ["/formulations/pva-wood-adhesive","PVA Wood Adhesive"],
+            ["/formulations/phenyl","Phenyl"],
+            ["/formulations/liquid-detergent","Liquid Detergent"],
+            ["/formulations/dishwash-liquid","Dishwash Liquid"],
+            ["/formulations/shampoo","Shampoo"],
+            ["/formulations/acrylic-waterproofing-coating","Waterproofing Coating"],
+          ].map(([href,label])=>(
+            <a key={href} href={href} style={{background:"#0a0f1e",border:"1px solid #1e293b",borderRadius:99,padding:"7px 14px",color:"#94a3b8",fontSize:12,textDecoration:"none"}}>{label} Formulation</a>
+          ))}
+        </div>
+        <div style={{textAlign:"center",marginTop:14}}>
+          <a href="/formulations" style={{color:"#4f9cf9",fontSize:13,fontWeight:600,textDecoration:"none"}}>View all formulation guides →</a>
+        </div>
+      </div>
+
       {/* Features */}
       <div style={{background:"#0a0f1e",borderTop:"1px solid #1e293b",borderBottom:"1px solid #1e293b",padding:"56px 24px"}}>
         <div style={{maxWidth:960,margin:"0 auto"}}>
@@ -3331,6 +3356,7 @@ function LoginScreen({onLogin}){
         <div style={{color:"#f1f5f9",fontWeight:700,fontSize:14,marginBottom:4}}>ChemForm Pro by Vaani Enterprises</div>
         <div style={{color:"#334155",fontSize:11,marginBottom:10}}>Founded by Chetan Jain · IIT Bombay Chemical Engineering Alumni</div>
         <div style={{display:"flex",justifyContent:"center",gap:16,flexWrap:"wrap"}}>
+          <a href="/formulations" style={{color:"#334155",fontSize:11,textDecoration:"none"}}>Formulation Library</a>
           <a href="/privacy.html" style={{color:"#334155",fontSize:11,textDecoration:"none"}}>Privacy Policy</a>
           <a href="/terms.html" style={{color:"#334155",fontSize:11,textDecoration:"none"}}>Terms of Service</a>
           <a href="mailto:info@chemformpro.in" style={{color:"#334155",fontSize:11,textDecoration:"none"}}>info@chemformpro.in</a>
