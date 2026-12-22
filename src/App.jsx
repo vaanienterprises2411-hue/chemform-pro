@@ -3584,9 +3584,20 @@ function FormulaDetail({formula, catId, currency, planKey, usage, onUseQuota, on
           {(()=>{
             const isLocked = planKey==="free" && !formula.free && !unlockedFormulas.includes(formula.id);
             if(isLocked) return(
-              <FormulaPaywall formulaId={formula.id} formulaName={formula.name} catId={catId} onUnlock={(fid)=>{
-                if(onUnlock) onUnlock(fid);
-              }}/>
+              <>
+                <div style={{background:"#0a0f1e",border:"1px solid #1e293b",borderRadius:14,padding:"14px 16px",marginBottom:12}}>
+                  <div style={{color:"#94a3b8",fontSize:10,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:9}}>Ingredients ({formula.ingredients.length})</div>
+                  {formula.ingredients.map((ing,i)=>(
+                    <div key={i} style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:7,gap:8}}>
+                      <span style={{color:"#cbd5e1",fontSize:12,flex:1}}>{ing.n}</span>
+                      <span style={{color:"#475569",fontSize:11,flexShrink:0}}>🔒 %</span>
+                    </div>
+                  ))}
+                </div>
+                <FormulaPaywall formulaId={formula.id} formulaName={formula.name} catId={catId} onUnlock={(fid)=>{
+                  if(onUnlock) onUnlock(fid);
+                }}/>
+              </>
             );
             const canSee = PLANS[planKey]?.hasFormulas || formula.free || unlockedFormulas.includes(formula.id);
             if(!canSee) return null;
