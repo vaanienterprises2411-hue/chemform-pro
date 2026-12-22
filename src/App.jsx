@@ -5021,7 +5021,7 @@ export default function App(){
               }}/>}
               {selected&&rightTab==="optimizer"&&<AIOptimizer formula={selected} planKey={planKey} currency={currency} usage={usage} onUseQuota={useQuota} onUpgrade={handleUpgrade}/>}
               {selected&&rightTab==="batch"&&(
-                (planKey==="free"&&!formula.free&&!unlockedFormulas.includes(formula.id))?(
+                (planKey==="free"&&!selected.free&&!unlockedFormulas.includes(selected.id))?(
                   <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",flex:1,padding:"40px 24px",textAlign:"center"}}>
                     <div style={{fontSize:40,marginBottom:12}}>⚖️</div>
                     <div style={{color:"#f1f5f9",fontWeight:700,fontSize:16,marginBottom:8}}>Batch Calculator</div>
