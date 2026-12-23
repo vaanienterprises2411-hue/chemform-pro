@@ -31,7 +31,7 @@ const RZP = {
   ai799:     "https://rzp.io/rzp/BDXJ11Y",   // ₹799 10 AI credits
   process999:"https://rzp.io/rzp/ndQQj8a",  // ₹999 process+equipment
   custom999: "https://rzp.io/rzp/tF2PtEb",  // ₹999 custom formulation
-  project999:"https://rzp.io/rzp/REPLACE_WITH_PROJECT_999",  // ₹999 higher-budget project profile
+  project999:"https://rzp.io/rzp/HFUQLf3B",  // ₹999 higher-budget project profile
 };
 async function fetchUnlocks(_email) {
   return {};
@@ -3716,12 +3716,17 @@ function ProjectReport({ formula, catId, currency, planKey, unlockedFormulas, on
 const MP_EMAIL = "vaanienterprises2411@gmail.com";
 const MP_FORM = `https://formsubmit.co/ajax/${MP_EMAIL}`;   // swap for the hashed endpoint after activation
 const MP_WHATSAPP = "919967254934";
-const MP_FEE_LINK = "https://rzp.io/rzp/REPLACE_WITH_99_LINK";  // ₹99 annual listing fee
+const MP_FEE_LINK = "https://rzp.io/rzp/u9skH9V";  // ₹99 annual listing fee
 const MP_MARKUP = { chemical: 2, machinery: 5 };
 const MP_UNITS = ["kg", "L", "MT", "piece", "set"];
 
 const MARKET = [
-  // ---- paste new listings here ----
+  //{ code:"CFP-S-0001", kind:"chemical", product:"", grade:"", cas:"", hsn:"",
+    specs:"", packing:"", moq:"", unit:"kg", rate:0, lead:"", city:"", state:"",
+    tds:"", updated:"2027-01" }
+{ code:"CFP-M-0001", kind:"machinery", product:"", grade:"", cas:"", hsn:"",
+    specs:"", packing:"", moq:"1 set", unit:"set", rate:0, lead:"", city:"", state:"",
+    tds:"", updated:"2027-01" }
 ];
 
 const mpSell = (l) => Math.round(l.rate * (1 + (MP_MARKUP[l.kind] || 2) / 100) * 100) / 100;
