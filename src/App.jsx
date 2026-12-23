@@ -31,6 +31,7 @@ const RZP = {
   ai799:     "https://rzp.io/rzp/BDXJ11Y",   // ₹799 10 AI credits
   process999:"https://rzp.io/rzp/ndQQj8a",  // ₹999 process+equipment
   custom999: "https://rzp.io/rzp/tF2PtEb",  // ₹999 custom formulation
+  project999:"https://rzp.io/rzp/REPLACE_WITH_PROJECT_999",  // ₹999 higher-budget project profile
 };
 async function fetchUnlocks(_email) {
   return {};
@@ -3294,8 +3295,60 @@ const prRound = (v) => {
   return Math.max(1, Math.round(v * 2) / 2);
 };
 
-function computeProject(formula, catId) {
-  const spec = PROJECT_SPECS[catId] || PROJECT_SPECS.drymix;
+// Capital + working capital for a given plant spec, in Rs lakh.
+function prTotalCost(formula, spec, ceilingL) {
+  const rm = calcCostPerKg(formula.ingredients);
+  const rmPack = rm * 1.05;
+  const marginAdj = rm < 10 ? 0.10 : rm < 25 ? 0.05 : 0;
+  const sell = rmPack * (spec.margin + marginAdj);
+  const elec = spec.mach * 0.12, civil = (spec.shed * 85) / PR_LAKH;
+  const fixed = spec.mach + elec + spec.lab + civil + 1.6 + 1.4;
+  const staff = PR_STAFF(spec.workers);
+  const fixedM = staff.reduce((t, s) => t + s[1] * s[2], 0)
+    + spec.kw * 0.6 * 8 * 25 * PR_POWER_RATE + spec.shed * 8 + 22000;
+  const wcDays = rm < 50 ? 30 : rm < 200 ? 45 : rm < 600 ? 60 : 90;
+  const wcPerUnit = rmPack * wcDays * 0.6;
+  const gm = (sell - rmPack) / sell - 0.04;
+  const budget = ceilingL * PR_LAKH - fixed * PR_LAKH - 1.5 * fixedM;
+  let cap = spec.cap, total = 0;
+  for (let pass = 0; pass < 3; pass++) {
+    const est = fixed * PR_LAKH + (total ? total * PR_LAKH - fixed * PR_LAKH : 12 * fixedM);
+    const fixedY = 12 * fixedM + spec.mach * PR_LAKH * 0.12 + est * 0.6 * PR_INTEREST;
+    const revNeed = gm > 0.02 ? (fixedY + est / PR_TARGET_PAYBACK) / gm : Infinity;
+    const capRev = revNeed / (sell * PR_DAYS * PR_UTIL);
+    const floor = rm > 300 ? 3 : rm > 100 ? 15 : rm > 30 ? 40 : 100;
+    cap = prRound(Math.max(spec.pro ? floor / 2 : floor, Math.min(spec.cap, capRev, budget / wcPerUnit)));
+    total = fixed + (cap * wcPerUnit + 1.5 * fixedM) / PR_LAKH;
+  }
+  return total;
+}
+
+function computeProject(formula, catId, budgetL) {
+  const base = PROJECT_SPECS[catId] || PROJECT_SPECS.drymix;
+  // A larger budget buys a larger plant: machinery, shed, power and manpower all
+  // grow with it, machinery fastest, so the capital actually gets deployed.
+  // A larger budget buys a larger plant. Machinery, shed, power and manpower all
+  // grow with it, and throughput grows with the machinery, so capacity stays tied
+  // to what the plant can physically make rather than to spare working capital.
+  // The multiplier is solved so the finished project lands on the chosen budget.
+  const sizeSpec = (s) => (s === 1 ? base : {
+    ...base,
+    mach: +(base.mach * s).toFixed(2),
+    lab: +(base.lab * Math.pow(s, 0.5)).toFixed(2),
+    shed: Math.round(base.shed * Math.pow(s, 0.7) / 100) * 100,
+    kw: Math.round(base.kw * Math.pow(s, 0.9)),
+    workers: Math.min(40, Math.round(base.workers * Math.pow(s, 0.45))),
+    cap: Math.round(base.cap * s),
+  });
+  let spec = base;
+  if (budgetL > 0) {
+    let lo = 0.3, hi = 40;
+    for (let i = 0; i < 26; i++) {
+      const mid = (lo + hi) / 2;
+      if (prTotalCost(formula, sizeSpec(mid), 1e9) > budgetL) hi = mid; else lo = mid;
+    }
+    spec = sizeSpec((lo + hi) / 2);
+  }
   const rm = calcCostPerKg(formula.ingredients);          // Rs per kg/L of product
   const rmPack = rm * 1.05;                               // + primary packaging
   // cheaper bulk products carry a higher percentage mark-up than costly ones
@@ -3325,7 +3378,7 @@ function computeProject(formula, catId) {
   const wcDays = rm < 50 ? 30 : rm < 200 ? 45 : rm < 600 ? 60 : 90;
   const wcPerUnit = rmPack * wcDays * 0.6;                // stock-holding, 40% on supplier credit
   const gm = (sell - rmPack) / sell - 0.04;               // gross margin net of selling cost
-  const ceiling = (spec.pro ? 260 : 48) * PR_LAKH;
+  const ceiling = (budgetL > 0 ? budgetL : (spec.pro ? 260 : 48)) * PR_LAKH;
   const budget = ceiling - fixed * PR_LAKH - 1.5 * fixedM;
 
   let cap = spec.cap, total = 0, wc = 0;
@@ -3399,10 +3452,69 @@ function PRCard({ title, children, accent="#4f9cf9" }) {
   );
 }
 
+const PR_BUDGETS = [75, 100, 200, 500];
+const PR_BUD_LABEL = (L) => (L >= 100 ? `₹${(L / 100).toFixed(L % 100 ? 1 : 0)} crore` : `₹${L} lakh`);
+
+function prGetUnlocked() {
+  try { return JSON.parse(window.localStorage.getItem("chemform_project_budget") || "{}"); } catch (e) { return {}; }
+}
+
+function PRBudgetPicker({ formula, catId, onClose }) {
+  const [sel, setSel] = useState(100);
+  const [custom, setCustom] = useState("");
+  const L = custom ? parseFloat(custom) : sel;
+  const go = () => {
+    if (!(L > 50)) return;
+    try {
+      const exp = new Date(Date.now() + 30 * 60 * 1000).toUTCString();
+      document.cookie = `cfp_proj=${formula.id};expires=${exp};path=/;domain=.chemformpro.in`;
+      document.cookie = `cfp_proj_bud=${L};expires=${exp};path=/;domain=.chemformpro.in`;
+      document.cookie = `cfp_proj_cat=${catId || ""};expires=${exp};path=/;domain=.chemformpro.in`;
+      window.localStorage.setItem("chemform_pending_project", JSON.stringify({ id: formula.id, cat: catId, budget: L, ts: Date.now() }));
+    } catch (e) {}
+    window.location.href = RZP.project999;
+  };
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "#000000cc", zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "#0a0f1e", border: "1px solid #1e293b", borderRadius: 16, width: "100%", maxWidth: 420, padding: 22 }}>
+        <div style={{ color: "#f1f5f9", fontWeight: 800, fontSize: 16, marginBottom: 4 }}>Project profile for a bigger plant</div>
+        <div style={{ color: "#64748b", fontSize: 12, lineHeight: 1.65, marginBottom: 16 }}>
+          Choose your budget. The report is rebuilt at that size with larger capacity, machinery, working capital and payback for <b style={{ color: "#94a3b8" }}>{formula.name}</b>.
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
+          {PR_BUDGETS.map((b) => (
+            <button key={b} onClick={() => { setSel(b); setCustom(""); }}
+              style={{ background: !custom && sel === b ? "#fb923c22" : "#060b14", border: `1px solid ${!custom && sel === b ? "#fb923c" : "#1e293b"}`, color: !custom && sel === b ? "#fb923c" : "#94a3b8", fontWeight: 800, fontSize: 13, padding: "12px", borderRadius: 10, cursor: "pointer" }}>
+              {PR_BUD_LABEL(b)}
+            </button>
+          ))}
+        </div>
+        <div style={{ marginBottom: 14 }}>
+          <label style={{ color: "#64748b", fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 5, display: "block" }}>Or enter your own budget (₹ lakh)</label>
+          <input type="number" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="e.g. 350"
+            style={{ width: "100%", background: "#060b14", border: "1px solid #1e293b", borderRadius: 9, padding: "10px 12px", color: "#f1f5f9", fontSize: 13, outline: "none", fontFamily: "inherit" }} />
+        </div>
+        {!(L > 50) && <div style={{ color: "#f87171", fontSize: 11.5, marginBottom: 10 }}>Enter a budget above ₹50 lakh. Projects up to ₹50 lakh are already free.</div>}
+        <button onClick={go} disabled={!(L > 50)}
+          style={{ width: "100%", background: L > 50 ? "linear-gradient(135deg,#fb923c,#f59e0b)" : "#1e293b", border: "none", color: "#fff", fontWeight: 800, fontSize: 13.5, padding: "13px", borderRadius: 10, cursor: L > 50 ? "pointer" : "default", marginBottom: 8 }}>
+          Pay ₹999 · {L > 50 ? PR_BUD_LABEL(L) : "select a budget"} report →
+        </button>
+        <button onClick={onClose} style={{ width: "100%", background: "none", border: "1px solid #1e293b", color: "#94a3b8", fontWeight: 700, fontSize: 12.5, padding: "10px", borderRadius: 10, cursor: "pointer" }}>Cancel</button>
+        <div style={{ color: "#334155", fontSize: 10.5, textAlign: "center", marginTop: 10, lineHeight: 1.6 }}>
+          After payment you return here and the report opens at the chosen budget. You can switch between budgets afterwards.
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ProjectReport({ formula, catId, currency, planKey, unlockedFormulas, onUpgrade }) {
-  const r = computeProject(formula, catId);
+  const saved = prGetUnlocked()[formula.id];
+  const [budget, setBudget] = useState(saved || 0);
+  const [pick, setPick] = useState(false);
+  const r = computeProject(formula, catId, budget);
   const U = r.unit;
-  const unlocked = planKey !== "free" || unlockedFormulas?.includes(formula.id);
+  const unlocked = planKey !== "free" || unlockedFormulas?.includes(formula.id) || saved > 0;
   const locked = !r.free && !unlocked;
   const cur = (v) => currency === "INR" ? PR_INR(v) : "$" + (v * INR_TO_USD).toFixed(0);
 
@@ -3416,10 +3528,11 @@ function ProjectReport({ formula, catId, currency, planKey, unlockedFormulas, on
           Projects above ₹50 lakh fall outside PMEGP margin-money support and need a full bankable DPR —
           capacity build-up, phased capex, term-loan schedule and DSCR working. Unlock the detailed report for this process.
         </div>
-        <button onClick={() => window.open(RZP.process999, "_blank")}
+        <button onClick={() => setPick(true)}
           style={{ background:"linear-gradient(135deg,#fb923c,#f59e0b)", border:"none", color:"#fff", fontWeight:800, fontSize:13, padding:"12px 26px", borderRadius:10, cursor:"pointer", width:"100%", maxWidth:320, marginBottom:10 }}>
           Unlock detailed project report — ₹999 →
         </button>
+        {pick && <PRBudgetPicker formula={formula} catId={catId} onClose={() => setPick(false)} />}
         <button onClick={() => onUpgrade && onUpgrade("Project reports (Annual)")}
           style={{ background:"linear-gradient(135deg,#4f9cf9,#a78bfa)", border:"none", color:"#fff", fontWeight:800, fontSize:13, padding:"12px 26px", borderRadius:10, cursor:"pointer", width:"100%", maxWidth:320 }}>
           All reports + formulas — ₹3,999/yr →
@@ -3442,6 +3555,19 @@ function ProjectReport({ formula, catId, currency, planKey, unlockedFormulas, on
         Derived from this formulation's own raw-material cost. Verify machinery quotes and local prices before submitting to a bank.
       </div>
 
+      {saved > 0 && (
+        <div style={{ background:"#fb923c11", border:"1px solid #fb923c44", borderRadius:11, padding:"11px 13px", marginBottom:13 }}>
+          <div style={{ color:"#fb923c", fontSize:10, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.07em", marginBottom:8 }}>Project profile unlocked · choose budget</div>
+          <div style={{ display:"flex", gap:7, flexWrap:"wrap" }}>
+            {[0, ...PR_BUDGETS, ...(PR_BUDGETS.includes(saved) ? [] : [saved])].map((b) => (
+              <button key={b} onClick={() => setBudget(b)}
+                style={{ background: budget === b ? "#fb923c22" : "#060b14", border: `1px solid ${budget === b ? "#fb923c" : "#1e293b"}`, color: budget === b ? "#fb923c" : "#64748b", fontWeight:700, fontSize:11.5, padding:"6px 13px", borderRadius:99, cursor:"pointer" }}>
+                {b === 0 ? "PMEGP ₹50 L" : PR_BUD_LABEL(b)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))", gap:9, marginBottom:14 }}>
         {[["Project cost", PR_L(r.total), "#4f9cf9"],
           ["Capacity / day", prRound(r.cap).toLocaleString("en-IN") + " " + U, "#a78bfa"],
@@ -3553,10 +3679,11 @@ function ProjectReport({ formula, catId, currency, planKey, unlockedFormulas, on
           This free report is sized to fit the ₹50 lakh PMEGP budget. For ₹1 crore, ₹2 crore or a custom budget, get a full project profile
           with larger capacity, machinery quotations, term-loan schedule and DSCR — prepared for this product.
         </div>
-        <button onClick={() => window.open(RZP.process999, "_blank")}
+        <button onClick={() => setPick(true)}
           style={{ background:"linear-gradient(135deg,#fb923c,#f59e0b)", border:"none", color:"#fff", fontWeight:800, fontSize:12.5, padding:"10px 20px", borderRadius:9, cursor:"pointer" }}>
           Get project profile for higher budget — ₹999 →
         </button>
+        {pick && <PRBudgetPicker formula={formula} catId={catId} onClose={() => setPick(false)} />}
       </div>
 
       <div style={{ color:"#334155", fontSize:10.5, lineHeight:1.7, padding:"4px 2px 10px" }}>
@@ -3565,6 +3692,359 @@ function ProjectReport({ formula, catId, currency, planKey, unlockedFormulas, on
         location and supplier. Obtain actual quotations and verify current PMEGP guidelines before submitting a loan
         application. This is not a valuated or certified Detailed Project Report.
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// B2B MARKETPLACE — static listings, enquiries by email. No backend.
+//
+// TO ADD A NEW PRODUCT: paste one block into MARKET below, then redeploy.
+// Template (copy, fill, keep the commas):
+//
+//   { code:"CFP-S-0007", kind:"chemical", product:"", grade:"", cas:"", hsn:"",
+//     specs:"", packing:"", moq:"", unit:"kg", rate:0, lead:"", city:"", state:"",
+//     tds:"", updated:"2027-01" },
+//
+//   kind     "chemical" (2% margin) or "machinery" (5% margin)
+//   rate     THE SUPPLIER'S OWN RATE. The margin is added automatically,
+//            so never type the marked-up figure here.
+//   unit     kg | L | MT | piece | set
+//   tds      optional public link to the technical data sheet
+//   updated  YYYY-MM, the month the rate was last confirmed
+// ---------------------------------------------------------------------------
+const MP_EMAIL = "vaanienterprises2411@gmail.com";
+const MP_FORM = `https://formsubmit.co/ajax/${MP_EMAIL}`;   // swap for the hashed endpoint after activation
+const MP_WHATSAPP = "919967254934";
+const MP_FEE_LINK = "https://rzp.io/rzp/REPLACE_WITH_99_LINK";  // ₹99 annual listing fee
+const MP_MARKUP = { chemical: 2, machinery: 5 };
+const MP_UNITS = ["kg", "L", "MT", "piece", "set"];
+
+const MARKET = [
+  // ---- paste new listings here ----
+];
+
+const mpSell = (l) => Math.round(l.rate * (1 + (MP_MARKUP[l.kind] || 2) / 100) * 100) / 100;
+
+async function mpSend(subject, fields) {
+  const body = { _subject: subject, _template: "table", _captcha: "false", ...fields };
+  const res = await fetch(MP_FORM, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error("Could not send. Please use WhatsApp or email instead.");
+  return res.json().catch(() => ({}));
+}
+
+const mpInput = {
+  width: "100%", background: "#060b14", border: "1px solid #1e293b", borderRadius: 9,
+  padding: "10px 12px", color: "#f1f5f9", fontSize: 13, outline: "none", fontFamily: "inherit",
+};
+const mpLabelS = { color: "#64748b", fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 5, display: "block" };
+
+function MPField({ label, req, children }) {
+  return <div style={{ marginBottom: 11 }}><label style={mpLabelS}>{label}{req && <span style={{ color: "#f87171" }}> *</span>}</label>{children}</div>;
+}
+
+function MPModal({ title, sub, onClose, children, wide }) {
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "#000000cc", zIndex: 10000, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16, overflowY: "auto" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "#0a0f1e", border: "1px solid #1e293b", borderRadius: 16, width: "100%", maxWidth: wide ? 620 : 460, margin: "24px 0", overflow: "hidden" }}>
+        <div style={{ padding: "16px 20px", borderBottom: "1px solid #1e293b", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+          <div>
+            <div style={{ color: "#f1f5f9", fontWeight: 800, fontSize: 15 }}>{title}</div>
+            {sub && <div style={{ color: "#64748b", fontSize: 11.5, marginTop: 3 }}>{sub}</div>}
+          </div>
+          <button onClick={onClose} style={{ background: "none", border: "none", color: "#64748b", fontSize: 22, cursor: "pointer", lineHeight: 1 }}>×</button>
+        </div>
+        <div style={{ padding: 20 }}>{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function MPFallback({ subject, text }) {
+  return (
+    <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+      <a href={`https://wa.me/${MP_WHATSAPP}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer"
+        style={{ flex: 1, textAlign: "center", background: "#25d36622", border: "1px solid #25d36655", color: "#25d366", fontWeight: 700, fontSize: 12, padding: "9px", borderRadius: 9, textDecoration: "none" }}>
+        WhatsApp instead
+      </a>
+      <a href={`mailto:${MP_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`}
+        style={{ flex: 1, textAlign: "center", background: "#0a0f1e", border: "1px solid #1e293b", color: "#94a3b8", fontWeight: 700, fontSize: 12, padding: "9px", borderRadius: 9, textDecoration: "none" }}>
+        Email instead
+      </a>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------- list form
+function MPListForm({ onClose }) {
+  const [f, setF] = useState({ kind: "chemical", unit: "kg", firm: "", contact: "", email: "", phone: "", city: "", state: "", gst: "", product: "", grade: "", cas: "", hsn: "", specs: "", packing: "", moq: "", lead: "", tds: "", rate: "" });
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(""), [done, setDone] = useState(false);
+  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const rate = parseFloat(f.rate), markup = MP_MARKUP[f.kind];
+  const sell = rate > 0 ? Math.round(rate * (1 + markup / 100) * 100) / 100 : null;
+  const summary = `VEBond / ChemForm Pro marketplace listing\nFirm: ${f.firm}\nContact: ${f.contact} ${f.phone}\nEmail: ${f.email}\nCity: ${f.city}, ${f.state}\nGST: ${f.gst}\nProduct: ${f.product} ${f.grade}\nRate: Rs ${f.rate} per ${f.unit}`;
+
+  const submit = async () => {
+    setErr("");
+    if (!f.firm.trim()) return setErr("Enter your firm name");
+    if (!f.email.includes("@")) return setErr("Enter a valid email address");
+    if (!f.product.trim()) return setErr("Enter the product name");
+    if (!(rate > 0)) return setErr("Enter your rate");
+    setBusy(true);
+    try {
+      await mpSend(`New listing — ${f.product} — ${f.firm}`, {
+        Type: f.kind, Firm: f.firm, Contact: f.contact, Email: f.email, Phone: f.phone,
+        City: f.city, State: f.state, GST: f.gst,
+        Product: f.product, Grade: f.grade, CAS_or_Capacity: f.cas, HSN: f.hsn,
+        Specifications: f.specs, Packing: f.packing, MOQ: f.moq, Lead_time: f.lead,
+        TDS_link: f.tds,
+        Supplier_rate: `Rs ${rate} per ${f.unit}`,
+        Margin: `${markup}%`,
+        Listed_rate: `Rs ${sell} per ${f.unit}`,
+      });
+      setDone(true);
+    } catch (e) { setErr(e.message); }
+    setBusy(false);
+  };
+
+  if (done) return (
+    <MPModal title="Listing received" onClose={onClose} wide>
+      <div style={{ textAlign: "center", padding: "8px 0" }}>
+        <div style={{ fontSize: 40, marginBottom: 10 }}>✅</div>
+        <div style={{ color: "#94a3b8", fontSize: 13, lineHeight: 1.8, marginBottom: 14 }}>
+          Thank you. Your listing for <b style={{ color: "#f1f5f9" }}>{f.product}</b> has reached our team.
+          We will verify the details, assign your supplier code and email it to you.<br />
+          Listed rate will be <b style={{ color: "#34d399" }}>₹{sell} / {f.unit}</b> (your rate + {markup}% platform margin).
+        </div>
+        <div style={{ background: "#fbbf2411", border: "1px solid #fbbf2433", borderRadius: 9, padding: "10px 13px", color: "#fbbf24", fontSize: 11.5, lineHeight: 1.65, marginBottom: 14 }}>
+          Please email your technical data sheet to {MP_EMAIL} if you have not shared a link.
+        </div>
+        <button onClick={() => window.open(MP_FEE_LINK, "_blank")}
+          style={{ background: "linear-gradient(135deg,#34d399,#10b981)", border: "none", color: "#fff", fontWeight: 800, fontSize: 13.5, padding: "12px 26px", borderRadius: 10, cursor: "pointer", width: "100%", marginBottom: 8 }}>
+          Pay ₹99 annual listing fee →
+        </button>
+        <button onClick={onClose} style={{ background: "none", border: "1px solid #1e293b", color: "#94a3b8", fontWeight: 700, fontSize: 12.5, padding: "10px 22px", borderRadius: 10, cursor: "pointer", width: "100%" }}>Close</button>
+      </div>
+    </MPModal>
+  );
+
+  return (
+    <MPModal title="List your product" sub="₹99 per product per year · your rate stays confidential" onClose={onClose} wide>
+      <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+        {[["chemical", "🧪 Chemical"], ["machinery", "⚙️ Machinery"]].map(([k, l]) => (
+          <button key={k} onClick={() => setF((p) => ({ ...p, kind: k }))}
+            style={{ flex: 1, background: f.kind === k ? "#4f9cf922" : "#060b14", border: `1px solid ${f.kind === k ? "#4f9cf9" : "#1e293b"}`, color: f.kind === k ? "#4f9cf9" : "#64748b", fontWeight: 700, fontSize: 12.5, padding: "9px", borderRadius: 9, cursor: "pointer" }}>{l}</button>
+        ))}
+      </div>
+
+      <div style={{ color: "#4f9cf9", fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 9 }}>Your firm</div>
+      <MPField label="Firm name" req><input style={mpInput} value={f.firm} onChange={set("firm")} placeholder="e.g. Shree Chemicals Pvt Ltd" /></MPField>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+        <MPField label="Contact person"><input style={mpInput} value={f.contact} onChange={set("contact")} /></MPField>
+        <MPField label="Phone"><input style={mpInput} value={f.phone} onChange={set("phone")} /></MPField>
+        <MPField label="Email" req><input style={mpInput} value={f.email} onChange={set("email")} /></MPField>
+        <MPField label="GST number"><input style={mpInput} value={f.gst} onChange={set("gst")} /></MPField>
+        <MPField label="City" req><input style={mpInput} value={f.city} onChange={set("city")} /></MPField>
+        <MPField label="State"><input style={mpInput} value={f.state} onChange={set("state")} /></MPField>
+      </div>
+
+      <div style={{ color: "#4f9cf9", fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.07em", margin: "14px 0 9px" }}>Product details</div>
+      <MPField label="Product name" req><input style={mpInput} value={f.product} onChange={set("product")} placeholder={f.kind === "chemical" ? "e.g. Titanium Dioxide Rutile" : "e.g. Ribbon Blender 2 m³"} /></MPField>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+        <MPField label="Grade / model"><input style={mpInput} value={f.grade} onChange={set("grade")} /></MPField>
+        <MPField label={f.kind === "chemical" ? "CAS number" : "Capacity"}><input style={mpInput} value={f.cas} onChange={set("cas")} /></MPField>
+        <MPField label="HSN code"><input style={mpInput} value={f.hsn} onChange={set("hsn")} /></MPField>
+        <MPField label="Packing"><input style={mpInput} value={f.packing} onChange={set("packing")} placeholder="e.g. 25 kg HDPE bag" /></MPField>
+        <MPField label="MOQ"><input style={mpInput} value={f.moq} onChange={set("moq")} placeholder="e.g. 1 MT" /></MPField>
+        <MPField label="Lead time"><input style={mpInput} value={f.lead} onChange={set("lead")} placeholder="e.g. 7 days" /></MPField>
+      </div>
+      <MPField label="Technical specifications">
+        <textarea style={{ ...mpInput, minHeight: 70, resize: "vertical" }} value={f.specs} onChange={set("specs")} placeholder="Purity, assay, moisture, particle size, viscosity, appearance" />
+      </MPField>
+      <MPField label="TDS link (optional)">
+        <input style={mpInput} value={f.tds} onChange={set("tds")} placeholder="Google Drive / Dropbox link, or email it to us" />
+      </MPField>
+
+      <div style={{ color: "#4f9cf9", fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.07em", margin: "14px 0 9px" }}>Your rate</div>
+      <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 10 }}>
+        <MPField label="Rate (₹, ex-works, excl. GST)" req><input style={mpInput} type="number" value={f.rate} onChange={set("rate")} placeholder="0.00" /></MPField>
+        <MPField label="Per"><select style={mpInput} value={f.unit} onChange={set("unit")}>{MP_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</select></MPField>
+      </div>
+      {sell && (
+        <div style={{ background: "#4f9cf911", border: "1px solid #4f9cf933", borderRadius: 9, padding: "10px 13px", marginBottom: 12, fontSize: 12, color: "#94a3b8", lineHeight: 1.7 }}>
+          Your rate ₹{rate} + {markup}% platform margin = <b style={{ color: "#4f9cf9" }}>₹{sell} / {f.unit}</b> listed to buyers.<br />
+          <span style={{ color: "#475569", fontSize: 11 }}>Your rate and firm name are never shown publicly. Buyers see only your supplier code and city.</span>
+        </div>
+      )}
+      {err && <div style={{ background: "#f8717111", border: "1px solid #f8717133", borderRadius: 8, padding: "9px 12px", color: "#f87171", fontSize: 12, marginBottom: 11 }}>{err}</div>}
+      <button onClick={submit} disabled={busy}
+        style={{ width: "100%", background: busy ? "#1e293b" : "linear-gradient(135deg,#4f9cf9,#a78bfa)", border: "none", color: "#fff", fontWeight: 800, fontSize: 13.5, padding: "13px", borderRadius: 10, cursor: busy ? "default" : "pointer" }}>
+        {busy ? "Sending…" : "Submit listing →"}
+      </button>
+      {err && <MPFallback subject="Marketplace listing" text={summary} />}
+    </MPModal>
+  );
+}
+
+// ------------------------------------------------------------- buy enquiry
+function MPEnquiry({ listing, onClose }) {
+  const [f, setF] = useState({ name: "", firm: "", email: "", phone: "", city: "", qty: "", msg: "" });
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(""), [ok, setOk] = useState(false);
+  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const sell = mpSell(listing);
+  const summary = `Purchase enquiry\nProduct: ${listing.product} ${listing.grade || ""}\nSupplier code: ${listing.code}\nListed rate: Rs ${sell} per ${listing.unit}\nQty: ${f.qty}\nName: ${f.name}, ${f.firm}\nPhone: ${f.phone}\nEmail: ${f.email}`;
+
+  const submit = async () => {
+    setErr("");
+    if (!f.name.trim()) return setErr("Enter your name");
+    if (!f.email.includes("@") && !f.phone.trim()) return setErr("Enter your email or phone number");
+    setBusy(true);
+    try {
+      await mpSend(`Purchase enquiry — ${listing.product} — ${f.name}`, {
+        Product: listing.product, Grade: listing.grade, Supplier_code: listing.code,
+        Listed_rate: `Rs ${sell} per ${listing.unit}`,
+        Location: [listing.city, listing.state].filter(Boolean).join(", "),
+        Buyer: f.name, Firm: f.firm, Email: f.email, Phone: f.phone, Buyer_city: f.city,
+        Quantity: f.qty, Message: f.msg,
+      });
+      setOk(true);
+    } catch (e) { setErr(e.message); }
+    setBusy(false);
+  };
+
+  if (ok) return (
+    <MPModal title="Enquiry sent" onClose={onClose}>
+      <div style={{ textAlign: "center", padding: "8px 0" }}>
+        <div style={{ fontSize: 40, marginBottom: 10 }}>📨</div>
+        <div style={{ color: "#94a3b8", fontSize: 13, lineHeight: 1.8, marginBottom: 16 }}>
+          Your enquiry for <b style={{ color: "#f1f5f9" }}>{listing.product}</b> has reached our team.
+          We will come back with availability, freight and final landed cost.
+        </div>
+        <button onClick={onClose} style={{ background: "linear-gradient(135deg,#4f9cf9,#a78bfa)", border: "none", color: "#fff", fontWeight: 800, fontSize: 13, padding: "11px 28px", borderRadius: 10, cursor: "pointer", width: "100%" }}>Done</button>
+      </div>
+    </MPModal>
+  );
+
+  return (
+    <MPModal title="Purchase enquiry" sub={`${listing.product}${listing.grade ? " · " + listing.grade : ""} · ₹${sell}/${listing.unit}`} onClose={onClose}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+        <MPField label="Your name" req><input style={mpInput} value={f.name} onChange={set("name")} /></MPField>
+        <MPField label="Firm"><input style={mpInput} value={f.firm} onChange={set("firm")} /></MPField>
+        <MPField label="Email"><input style={mpInput} value={f.email} onChange={set("email")} /></MPField>
+        <MPField label="Phone"><input style={mpInput} value={f.phone} onChange={set("phone")} /></MPField>
+        <MPField label="City"><input style={mpInput} value={f.city} onChange={set("city")} /></MPField>
+        <MPField label="Quantity required"><input style={mpInput} value={f.qty} onChange={set("qty")} placeholder="e.g. 5 MT" /></MPField>
+      </div>
+      <MPField label="Message"><textarea style={{ ...mpInput, minHeight: 60, resize: "vertical" }} value={f.msg} onChange={set("msg")} placeholder="Delivery location, grade needed, timeline" /></MPField>
+      {err && <div style={{ background: "#f8717111", border: "1px solid #f8717133", borderRadius: 8, padding: "9px 12px", color: "#f87171", fontSize: 12, marginBottom: 11 }}>{err}</div>}
+      <button onClick={submit} disabled={busy}
+        style={{ width: "100%", background: busy ? "#1e293b" : "linear-gradient(135deg,#34d399,#10b981)", border: "none", color: "#fff", fontWeight: 800, fontSize: 13.5, padding: "13px", borderRadius: 10, cursor: busy ? "default" : "pointer" }}>
+        {busy ? "Sending…" : "Send enquiry →"}
+      </button>
+      <MPFallback subject={`Enquiry — ${listing.product}`} text={summary} />
+    </MPModal>
+  );
+}
+
+// ------------------------------------------------------------- catalogue
+function Marketplace({ isMobile }) {
+  const [q, setQ] = useState(""), [kind, setKind] = useState("all");
+  const [showList, setShowList] = useState(false), [buy, setBuy] = useState(null);
+
+  const list = MARKET.filter((r) => {
+    if (kind !== "all" && r.kind !== kind) return false;
+    if (!q.trim()) return true;
+    const s = q.toLowerCase();
+    return [r.product, r.grade, r.cas, r.specs, r.city, r.state, r.code].some((v) => (v || "").toLowerCase().includes(s));
+  });
+
+  return (
+    <div style={{ padding: isMobile ? 14 : 20, maxWidth: 1100, margin: "0 auto" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+        <div>
+          <h2 style={{ color: "#f1f5f9", fontSize: 19, fontWeight: 800, marginBottom: 4 }}>
+            Marketplace <span style={{ background: "#34d39922", color: "#34d399", border: "1px solid #34d39955", fontSize: 9, fontWeight: 900, padding: "2px 7px", borderRadius: 99, verticalAlign: "middle", marginLeft: 6, letterSpacing: "0.06em" }}>NEW</span>
+          </h2>
+          <div style={{ color: "#64748b", fontSize: 12.5, lineHeight: 1.6 }}>
+            Chemicals and machinery from verified suppliers across India. One enquiry, one invoice, one point of contact.
+          </div>
+        </div>
+        <button onClick={() => setShowList(true)}
+          style={{ background: "linear-gradient(135deg,#4f9cf9,#a78bfa)", border: "none", color: "#fff", fontWeight: 800, fontSize: 12.5, padding: "11px 20px", borderRadius: 10, cursor: "pointer", whiteSpace: "nowrap" }}>
+          + List your product · ₹99/yr
+        </button>
+      </div>
+
+      {MARKET.length > 0 && (
+        <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search product, CAS, grade, city or supplier code" style={{ ...mpInput, flex: 1, minWidth: 200 }} />
+          {[["all", "All"], ["chemical", "🧪 Chemicals"], ["machinery", "⚙️ Machinery"]].map(([k, l]) => (
+            <button key={k} onClick={() => setKind(k)}
+              style={{ background: kind === k ? "#4f9cf922" : "#0a0f1e", border: `1px solid ${kind === k ? "#4f9cf9" : "#1e293b"}`, color: kind === k ? "#4f9cf9" : "#64748b", fontWeight: 700, fontSize: 12, padding: "9px 15px", borderRadius: 9, cursor: "pointer", whiteSpace: "nowrap" }}>{l}</button>
+          ))}
+        </div>
+      )}
+
+      {list.length === 0 && (
+        <div style={{ textAlign: "center", padding: "44px 20px", background: "#0a0f1e", border: "1px dashed #1e293b", borderRadius: 14 }}>
+          <div style={{ fontSize: 38, marginBottom: 10 }}>🏭</div>
+          <div style={{ color: "#f1f5f9", fontWeight: 700, fontSize: 15, marginBottom: 6 }}>
+            {MARKET.length ? "No matching products" : "The marketplace is just opening"}
+          </div>
+          <div style={{ color: "#64748b", fontSize: 12.5, lineHeight: 1.7, maxWidth: 420, margin: "0 auto 16px" }}>
+            {MARKET.length ? "Try a different product, grade or city." :
+              "Be among the first suppliers listed. ₹99 per product per year. Your rate stays confidential — buyers see only your supplier code and city."}
+          </div>
+          <button onClick={() => setShowList(true)} style={{ background: "linear-gradient(135deg,#4f9cf9,#a78bfa)", border: "none", color: "#fff", fontWeight: 800, fontSize: 12.5, padding: "11px 22px", borderRadius: 10, cursor: "pointer" }}>List your product</button>
+          <div style={{ color: "#334155", fontSize: 11, marginTop: 14 }}>
+            Looking to buy something not listed yet?{" "}
+            <a href={`https://wa.me/${MP_WHATSAPP}?text=${encodeURIComponent("I am looking for: ")}`} target="_blank" rel="noopener noreferrer" style={{ color: "#25d366", textDecoration: "none", fontWeight: 700 }}>Ask us on WhatsApp</a>
+          </div>
+        </div>
+      )}
+
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fill,minmax(310px,1fr))", gap: 11 }}>
+        {list.map((r) => (
+          <div key={r.code + r.product} style={{ background: "#0a0f1e", border: "1px solid #1e293b", borderRadius: 13, padding: 15, display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 7 }}>
+              <div style={{ color: "#f1f5f9", fontWeight: 800, fontSize: 14, lineHeight: 1.3 }}>{r.product}</div>
+              <span style={{ background: r.kind === "machinery" ? "#fb923c22" : "#4f9cf922", color: r.kind === "machinery" ? "#fb923c" : "#4f9cf9", fontSize: 9, fontWeight: 800, padding: "3px 7px", borderRadius: 5, height: "fit-content", whiteSpace: "nowrap" }}>
+                {r.kind === "machinery" ? "MACHINERY" : "CHEMICAL"}
+              </span>
+            </div>
+            {(r.grade || r.cas) && <div style={{ color: "#94a3b8", fontSize: 11.5, marginBottom: 7 }}>{[r.grade, r.cas && `CAS ${r.cas}`].filter(Boolean).join(" · ")}</div>}
+            {r.specs && <div style={{ color: "#64748b", fontSize: 11.5, lineHeight: 1.6, marginBottom: 9, maxHeight: 54, overflow: "hidden" }}>{r.specs}</div>}
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginBottom: 10 }}>
+              {[r.packing, r.moq && `MOQ ${r.moq}`, r.lead, [r.city, r.state].filter(Boolean).join(", ")].filter(Boolean).map((t, i) => (
+                <span key={i} style={{ background: "#060b14", border: "1px solid #1e293b", color: "#64748b", fontSize: 10, fontWeight: 600, padding: "3px 8px", borderRadius: 99 }}>{t}</span>
+              ))}
+            </div>
+            <div style={{ marginTop: "auto", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 10, paddingTop: 10, borderTop: "1px solid #0f1a30" }}>
+              <div>
+                <div style={{ color: "#34d399", fontSize: 18, fontWeight: 900 }}>₹{mpSell(r).toLocaleString("en-IN")}<span style={{ color: "#475569", fontSize: 11, fontWeight: 600 }}> /{r.unit}</span></div>
+                <div style={{ color: "#334155", fontSize: 9.5, marginTop: 2 }}>
+                  {r.code}{r.updated && ` · ${r.updated}`}{r.tds && <> · <a href={r.tds} target="_blank" rel="noopener noreferrer" style={{ color: "#4f9cf9", textDecoration: "none" }}>TDS</a></>}
+                </div>
+              </div>
+              <button onClick={() => setBuy(r)} style={{ background: "linear-gradient(135deg,#34d399,#10b981)", border: "none", color: "#fff", fontWeight: 800, fontSize: 12, padding: "9px 18px", borderRadius: 9, cursor: "pointer" }}>Buy</button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {list.length > 0 && (
+        <div style={{ color: "#334155", fontSize: 10.5, lineHeight: 1.7, marginTop: 16, textAlign: "center" }}>
+          Prices are indicative ex-works rates excluding GST and freight, confirmed with the supplier each month.
+          Final landed cost is quoted against your enquiry.
+        </div>
+      )}
+
+      {showList && <MPListForm onClose={() => setShowList(false)} />}
+      {buy && <MPEnquiry listing={buy} onClose={() => setBuy(null)} />}
     </div>
   );
 }
@@ -3870,6 +4350,10 @@ function LoginScreen({onLogin}){
           <button className="lp-btn" onClick={()=>setShowForm(true)}
             style={{background:"transparent",border:"1px solid #1e293b",color:"#94a3b8",fontWeight:600,fontSize:15,padding:"15px 28px",borderRadius:12,cursor:"pointer",transition:"all 0.2s"}}>
             Create Free Account
+          </button>
+          <button className="lp-btn" onClick={()=>{try{window.localStorage.setItem("chemform_open_market","1");const g={name:"Guest",email:"",industry:"paints",plan:"free",isGuest:true};window.localStorage.setItem("chemform_user",JSON.stringify(g));}catch(e){}window.location.reload();}}
+            style={{background:"transparent",border:"1px solid #34d39966",color:"#34d399",fontWeight:700,fontSize:15,padding:"15px 28px",borderRadius:12,cursor:"pointer",transition:"all 0.2s",animation:"mpPulse 2.6s ease-in-out infinite"}}>
+            🛒 Browse Marketplace
           </button>
         </div>
         <div style={{color:"#334155",fontSize:12,marginTop:14}}>✓ No credit card &nbsp;·&nbsp; ✓ No login required to browse &nbsp;·&nbsp; ✓ 250+ formulations</div>
@@ -5368,6 +5852,7 @@ export default function App(){
   const plan=PLANS[planKey];
   const isChemEng=catId==="chemeng";
   const isRequest=catId==="request";
+  const isMarket=catId==="market";
   const isPharma=catId==="pharma";
   const priority=user?INDUSTRY_PRIORITY[user.industry]||[]:[];
 
@@ -5424,6 +5909,14 @@ export default function App(){
           setPlanKey(u.plan||"free");
           if(INDUSTRY_PRIORITY[u.industry]?.[0]) setCatId(INDUSTRY_PRIORITY[u.industry][0]);
         }
+
+        // Landing page asked to open the marketplace
+        try{
+          if(window.localStorage.getItem("chemform_open_market")==="1"){
+            window.localStorage.removeItem("chemform_open_market");
+            setCatId("market");
+          }
+        }catch(e){}
 
         // Always load unlocked formulas from localStorage on startup
         try{
@@ -5487,6 +5980,29 @@ export default function App(){
             }catch(e){}
             setUsage(prev=>({...prev,extraAi:(prev.extraAi||0)+1}));
             setShowPaymentSuccess({type:"ai", message:"1 AI credit added!"});
+
+          } else if(rzpType.includes("PROJECT")){
+            try{
+              const pj = JSON.parse(window.localStorage.getItem("chemform_pending_project")||"null")
+                || (getCookie("cfp_proj") ? {id:getCookie("cfp_proj"), cat:getCookie("cfp_proj_cat"), budget:parseFloat(getCookie("cfp_proj_bud"))} : null);
+              if(pj && pj.id && pj.budget>50){
+                const map = JSON.parse(window.localStorage.getItem("chemform_project_budget")||"{}");
+                map[pj.id] = pj.budget;
+                window.localStorage.setItem("chemform_project_budget", JSON.stringify(map));
+                window.localStorage.removeItem("chemform_pending_project");
+                const all = Object.values(FORMULAS).flat();
+                const found = all.find(f=>f.id===pj.id);
+                if(found){
+                  const c = pj.cat || Object.keys(FORMULAS).find(k=>FORMULAS[k].some(f=>f.id===pj.id));
+                  if(c) setCatId(c);
+                  setSelected(found);
+                  setRightTab("project");
+                }
+                setShowPaymentSuccess({type:"project", message:`Project profile unlocked for ${pj.budget>=100?"₹"+(pj.budget/100)+" crore":"₹"+pj.budget+" lakh"}.`});
+              } else {
+                setShowPaymentSuccess({type:"project", message:"Payment received. Open any formula's Project Report tab to pick your budget."});
+              }
+            }catch(e){}
 
           } else if(rzpType.includes("PROCESS")){
             setShowPaymentSuccess({type:"process", message:"Process unlocked! Email info@chemformpro.in with formula name to receive details."});
@@ -5559,6 +6075,8 @@ export default function App(){
         ::-webkit-scrollbar-thumb:hover{background:#475569}
         @keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
         @keyframes cfpBlink{0%,100%{opacity:1}50%{opacity:.3}}
+        @keyframes mpPulse{0%,100%{box-shadow:0 0 0 0 #34d39955}70%{box-shadow:0 0 0 7px #34d39900}}
+        @keyframes mpShine{0%{background-position:-180% 0}60%,100%{background-position:180% 0}}
         input,select,button{font-family:inherit}
       `}</style>
 
@@ -5607,6 +6125,16 @@ export default function App(){
         <QBadge used={usage.ai} limit={plan.ai} label="AI" color="#4f9cf9"/>
         {/* Spacer */}
         <div style={{flex:1}}/>
+        {/* Marketplace */}
+        <button onClick={()=>{setCatId("market");setSelected(null);}} title="B2B Marketplace — chemicals & machinery"
+          style={{display:"flex",alignItems:"center",gap:5,flexShrink:0,background:catId==="market"?"#34d39926":"linear-gradient(110deg,#0a1f17,#123026,#0a1f17)",backgroundSize:"180% 100%",
+            border:`1px solid ${catId==="market"?"#34d399":"#34d39966"}`,color:"#34d399",fontWeight:800,fontSize:10.5,padding:"5px 11px",borderRadius:7,cursor:"pointer",whiteSpace:"nowrap",
+            animation:catId==="market"?"none":"mpPulse 2.6s ease-in-out infinite, mpShine 5s linear infinite"}}>
+          <span style={{fontSize:12}}>🛒</span>
+          <span>Marketplace</span>
+          <span style={{background:"#34d399",color:"#04120b",fontSize:7,fontWeight:900,padding:"1px 4px",borderRadius:3,letterSpacing:"0.04em"}}>NEW</span>
+        </button>
+
         {/* Currency */}
         <div style={{display:"flex",background:"#0a0f1e",border:"1px solid #1e293b",borderRadius:6,overflow:"hidden",flexShrink:0}}>
           {["INR","USD"].map(cur=>(
@@ -5644,7 +6172,11 @@ export default function App(){
       </div>
 
       {/* Body */}
-      {isRequest?(
+      {isMarket?(
+        <div style={{flex:1,overflowY:"auto"}}>
+          <Marketplace isMobile={isMobile}/>
+        </div>
+      ):isRequest?(
         <div style={{flex:1,overflowY:"auto"}}>
           <RequestFormula user={user} planKey={planKey} currency={currency} onUpgrade={handleUpgrade}/>
         </div>
