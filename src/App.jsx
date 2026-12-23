@@ -3235,6 +3235,340 @@ SAFETY: Pressure vessel certification (IBR / PESO as applicable), caustic burns 
   ],
 };
 
+// ---------------------------------------------------------------------------
+// MSME / PMEGP PROJECT REPORT ENGINE
+// All figures are DERIVED from the formula's own raw-material cost plus the
+// per-category plant assumptions below. They are indicative estimates for a
+// first-cut bankable report, not a substitute for a valuated DPR.
+// ---------------------------------------------------------------------------
+const PR_DAYS = 300;        // working days per year, single shift
+const PR_UTIL = 0.60;        // year-one capacity utilisation
+const PR_TARGET_PAYBACK = 3.2;       // capacity utilisation assumed for the working year
+const PR_POWER_RATE = 9;    // Rs per unit (industrial)
+const PR_INTEREST = 0.11;   // blended term loan + cash credit
+const PR_LAKH = 100000;
+
+// cap: realistic single-shift throughput of the listed machinery
+// margin: ex-factory price as a multiple of raw-material + packaging cost
+const PROJECT_SPECS = {
+  drymix:   { label:"Dry-mix / Construction Chemicals", unit:"kg", cap:45000, mach:18, lab:1.5, shed:2800, kw:60, workers:6, margin:1.22,
+              mach_list:["Rotary sand dryer with burner","Vibrating screen (3-deck)","Plough-share / ribbon mixer","Bucket elevator & screw conveyors","Weigh hoppers and platform scales","Valve-bag packing machine","Pulse-jet dust collector","Air compressor"] },
+  paints:   { label:"Paints", unit:"L", cap:12000, mach:14, lab:2, shed:2500, kw:50, workers:6, margin:1.34,
+              mach_list:["High-speed disperser (2 nos.)","Bead mill / sand mill","Let-down tanks with stirrers","Storage tanks","Semi-automatic filling machine","Weighing scales","Material handling trolleys"] },
+  coatings: { label:"Industrial Coatings", unit:"kg", cap:6000, mach:13, lab:2.5, shed:2000, kw:40, workers:5, margin:1.33,
+              mach_list:["High-speed disperser (flameproof)","Bead mill","Planetary / SS mixing tanks","Solvent storage with flameproof pumps","Two-part filling machines","Fume extraction system"] },
+  adhesives:{ label:"Adhesives & Sealants", unit:"kg", cap:20000, mach:14, lab:1.5, shed:2200, kw:40, workers:6, margin:1.32,
+              mach_list:["SS mixing tanks with stirrers","High-speed disperser","Storage tanks","Filling machine (tubes / jars / buckets)","Weighing scales","Transfer pumps"] },
+  cosmetics:{ label:"Personal Care", unit:"kg", cap:6000, mach:15, lab:2.5, shed:2000, kw:35, workers:6, margin:1.46,
+              mach_list:["SS 316 jacketed mixing vessel","Vacuum homogeniser / emulsifier","Water & oil phase vessels","RO + UV water treatment plant","Bottle / tube / jar filling machine","Capping and labelling machines"] },
+  homecare: { label:"Home Care", unit:"L", cap:20000, mach:14, lab:1.2, shed:2200, kw:32, workers:6, margin:1.29,
+              mach_list:["SS mixing tanks with slow-speed stirrers","RO water plant","Automatic filling machine","Capping machine","Labelling machine","Storage tanks and transfer pumps"] },
+  inks:     { label:"Printing Inks", unit:"kg", cap:5000, mach:13, lab:2.5, shed:1800, kw:40, workers:5, margin:1.33,
+              mach_list:["High-speed disperser","Basket mill / bead mill","Let-down tanks","Colour matching & proofing unit","Filling station","Viscosity and fineness test equipment"] },
+  sizing:   { label:"Textile & Paper Auxiliaries", unit:"kg", cap:40000, mach:13, lab:1.5, shed:2200, kw:38, workers:5, margin:1.28,
+              mach_list:["SS jacketed cooking kettles","Homogeniser / emulsifier","Steam boiler (small)","Storage tanks","Filling station","Viscometer and lab oven"] },
+  agro:     { label:"Agrochemical Formulations", unit:"L", cap:6000, mach:12, lab:5, shed:2500, kw:30, workers:5, margin:1.40,
+              mach_list:["SS mixing vessels (flameproof)","Bottle filling machine","Induction sealing machine","Labelling machine","Solvent storage tanks","HPLC / GC for active assay"] },
+  fragrance:{ label:"Fragrances & Attars", unit:"kg", cap:400, mach:9, lab:1.5, shed:1200, kw:18, workers:4, margin:1.45,
+              mach_list:["SS blending and maturation tanks","Chiller with filtration unit","Precision weighing balances","Filling and crimping machine","Packing and shrink-wrap unit"] },
+  nutra:    { label:"Nutraceuticals", unit:"kg", cap:3000, mach:14, lab:3, shed:2000, kw:32, workers:5, margin:1.40,
+              mach_list:["Vibro sifter","Octagonal / V blender","Dehumidifier and AHU (low-humidity room)","Auger filling machine (jars / pouches)","Induction sealer","Metal detector"] },
+  chemeng:  { label:"Industrial / Chemical Engineering", unit:"kg", cap:120000, mach:58, lab:4, shed:4000, kw:120, workers:9, margin:1.22, pro:true,
+              mach_list:["SS / glass-lined jacketed reactor with agitator","Condenser and receiver assembly","Thermic fluid heater or steam boiler","Chiller and cooling tower","Raw material and product storage tanks","Filter press / centrifuge","Vacuum system","Transfer pumps and piping"] },
+  pharma:   { label:"Pharma API", unit:"kg", cap:600, mach:82, lab:12, shed:5000, kw:150, workers:12, margin:1.38, pro:true,
+              mach_list:["GMP reactors (SS 316 / glass-lined)","Nutsche filter / centrifuge","Vacuum tray or fluid-bed dryer","Multi-mill and sifter","Solvent recovery distillation unit","Scrubber and effluent pre-treatment","HPLC, GC, KF and dissolution lab","HVAC with clean-room classification"] },
+};
+
+const PR_STAFF = (w) => [
+  ["Plant supervisor / production in-charge", 1, 24000],
+  ["QC chemist", 1, 22000],
+  ["Machine operators & helpers", Math.max(2, w - 3), 13500],
+  ["Sales & accounts executive", 1, 19000],
+];
+
+const prRound = (v) => {
+  if (v >= 10000) return Math.round(v / 500) * 500;
+  if (v >= 1000) return Math.round(v / 100) * 100;
+  if (v >= 100) return Math.round(v / 10) * 10;
+  if (v >= 10) return Math.round(v);
+  return Math.max(1, Math.round(v * 2) / 2);
+};
+
+function computeProject(formula, catId) {
+  const spec = PROJECT_SPECS[catId] || PROJECT_SPECS.drymix;
+  const rm = calcCostPerKg(formula.ingredients);          // Rs per kg/L of product
+  const rmPack = rm * 1.05;                               // + primary packaging
+  // cheaper bulk products carry a higher percentage mark-up than costly ones
+  const marginAdj = rm < 10 ? 0.10 : rm < 25 ? 0.05 : 0;
+  const sell = rmPack * (spec.margin + marginAdj);
+
+  // ---- fixed capital (Rs lakh) ----
+  const mach = spec.mach;
+  const elec = +(mach * 0.12).toFixed(2);                 // electrification & erection
+  const civil = +((spec.shed * 85) / PR_LAKH).toFixed(2); // shed deposit, flooring, drainage, platforms
+  const furn = 1.6, preop = 1.4;
+  const fixed = +(mach + elec + spec.lab + civil + furn + preop).toFixed(2);
+
+  // ---- monthly fixed operating outgo (Rs) ----
+  const staff = PR_STAFF(spec.workers);
+  const salaryM = staff.reduce((t, s) => t + s[1] * s[2], 0);
+  const powerM = (spec.kw * 0.6 * 8 * 25) * PR_POWER_RATE;
+  const rentM = spec.shed * 8;
+  const adminM = 22000;
+  const fixedM = salaryM + powerM + rentM + adminM;
+
+  // ---- capacity ----
+  // Sized so the unit earns a sensible return: enough turnover to carry the
+  // fixed overheads and repay the project in about PR_TARGET_PAYBACK years,
+  // but never beyond what the listed machinery can produce, and never so large
+  // that working capital pushes a non-Pro project past the PMEGP ceiling.
+  const wcDays = rm < 50 ? 30 : rm < 200 ? 45 : rm < 600 ? 60 : 90;
+  const wcPerUnit = rmPack * wcDays * 0.6;                // stock-holding, 40% on supplier credit
+  const gm = (sell - rmPack) / sell - 0.04;               // gross margin net of selling cost
+  const ceiling = (spec.pro ? 260 : 48) * PR_LAKH;
+  const budget = ceiling - fixed * PR_LAKH - 1.5 * fixedM;
+
+  let cap = spec.cap, total = 0, wc = 0;
+  for (let pass = 0; pass < 3; pass++) {
+    const est = fixed * PR_LAKH + (total ? (total * PR_LAKH - fixed * PR_LAKH) : 12 * fixedM);
+    const fixedY = 12 * fixedM + mach * PR_LAKH * 0.12 + est * 0.6 * PR_INTEREST;
+    const revNeed = gm > 0.02 ? (fixedY + est / PR_TARGET_PAYBACK) / gm : Infinity;
+    const capRev = revNeed / (sell * PR_DAYS * PR_UTIL);
+    const floor = rm > 300 ? 3 : rm > 100 ? 15 : rm > 30 ? 40 : 100;
+    // Non-Pro: fill the PMEGP budget (Indian buyers ask "what can I set up in Rs 50 lakh?").
+    // Pro (ChemEng / Pharma): size for a sensible payback, may exceed Rs 50 lakh.
+    const capTarget = spec.pro ? Math.min(spec.cap, capRev, budget / wcPerUnit) : Math.min(spec.cap, budget / wcPerUnit);
+    cap = prRound(Math.max(spec.pro ? floor / 2 : floor, capTarget));
+    wc = +((cap * wcPerUnit + 1.5 * fixedM) / PR_LAKH).toFixed(2);
+    total = +(fixed + wc).toFixed(2);
+  }
+
+  // ---- annual working at PR_UTIL of capacity ----
+  const output = cap * PR_DAYS * PR_UTIL;
+  const revenue = output * sell;
+  const rmY = output * rmPack;
+  const salaryY = salaryM * 12, powerY = powerM * 12 * PR_UTIL, rentY = rentM * 12, adminY = adminM * 12;
+  const repairs = mach * PR_LAKH * 0.02;
+  const selling = revenue * 0.04;                          // freight, dealer margin, promotion
+  const loan = Math.max(0, total * PR_LAKH * 0.6);         // indicative bank finance
+  const interest = loan * PR_INTEREST;
+  const depn = mach * PR_LAKH * 0.10;
+  const costY = rmY + salaryY + powerY + rentY + adminY + repairs + selling + interest + depn;
+  const profit = revenue - costY;
+  const cash = profit + depn;
+  const payback = cash > 0 ? total * PR_LAKH / cash : null;
+  const varY = rmY + selling;
+  const fixY = costY - varY;
+  const bep = revenue > varY ? (fixY / (revenue - varY)) * 100 * PR_UTIL : null;
+
+  // ---- PMEGP ----
+  const admissible = Math.min(total, 50);                  // MM subsidy ceiling, manufacturing
+  const pmegp = {
+    admissible,
+    capped: total > 50,
+    rural35: +(admissible * 0.35).toFixed(2),
+    urban15: +(admissible * 0.15).toFixed(2),
+    general: +(total * 0.10).toFixed(2),
+    special: +(total * 0.05).toFixed(2),
+  };
+
+  return { spec, unit: spec.unit, rm, rmPack, sell, cap, output, staff, salaryM, powerM, rentM, adminM,
+           fixed, mach, elec, civil, lab: spec.lab, furn, preop, wc, total,
+           revenue, rmY, salaryY, powerY, rentY, adminY, repairs, selling, loan, interest, depn, costY,
+           profit, cash, payback, bep, pmegp, free: total <= 50 };
+}
+
+const PR_INR = (v) => "₹" + Math.round(v).toLocaleString("en-IN");
+const PR_L = (v) => "₹" + Number(v).toFixed(2) + " L";
+
+function PRRow({ k, v, bold, color }) {
+  return (
+    <div style={{ display:"flex", justifyContent:"space-between", gap:10, padding:"7px 0", borderBottom:"1px solid #0f1a30" }}>
+      <span style={{ color: bold ? "#cbd5e1" : "#64748b", fontSize:12, fontWeight: bold ? 700 : 500 }}>{k}</span>
+      <span style={{ color: color || (bold ? "#f1f5f9" : "#94a3b8"), fontSize:12, fontWeight: bold ? 800 : 600, whiteSpace:"nowrap" }}>{v}</span>
+    </div>
+  );
+}
+
+function PRCard({ title, children, accent="#4f9cf9" }) {
+  return (
+    <div style={{ background:"#0a0f1e", border:"1px solid #1e293b", borderRadius:12, padding:"13px 15px", marginBottom:12 }}>
+      <div style={{ color:accent, fontSize:10, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>{title}</div>
+      {children}
+    </div>
+  );
+}
+
+function ProjectReport({ formula, catId, currency, planKey, unlockedFormulas, onUpgrade }) {
+  const r = computeProject(formula, catId);
+  const U = r.unit;
+  const unlocked = planKey !== "free" || unlockedFormulas?.includes(formula.id);
+  const locked = !r.free && !unlocked;
+  const cur = (v) => currency === "INR" ? PR_INR(v) : "$" + (v * INR_TO_USD).toFixed(0);
+
+  if (locked) {
+    return (
+      <div style={{ textAlign:"center", padding:"40px 24px" }}>
+        <div style={{ fontSize:40, marginBottom:12 }}>📊</div>
+        <div style={{ color:"#f1f5f9", fontWeight:800, fontSize:17, marginBottom:6 }}>Large-Scale Project Report</div>
+        <div style={{ color:"#fbbf24", fontWeight:700, fontSize:13, marginBottom:10 }}>Estimated project cost {PR_L(r.total)} — above the ₹50 L PMEGP limit</div>
+        <div style={{ color:"#64748b", fontSize:12.5, lineHeight:1.75, marginBottom:18, maxWidth:330, margin:"0 auto 18px" }}>
+          Projects above ₹50 lakh fall outside PMEGP margin-money support and need a full bankable DPR —
+          capacity build-up, phased capex, term-loan schedule and DSCR working. Unlock the detailed report for this process.
+        </div>
+        <button onClick={() => window.open(RZP.process999, "_blank")}
+          style={{ background:"linear-gradient(135deg,#fb923c,#f59e0b)", border:"none", color:"#fff", fontWeight:800, fontSize:13, padding:"12px 26px", borderRadius:10, cursor:"pointer", width:"100%", maxWidth:320, marginBottom:10 }}>
+          Unlock detailed project report — ₹999 →
+        </button>
+        <button onClick={() => onUpgrade && onUpgrade("Project reports (Annual)")}
+          style={{ background:"linear-gradient(135deg,#4f9cf9,#a78bfa)", border:"none", color:"#fff", fontWeight:800, fontSize:13, padding:"12px 26px", borderRadius:10, cursor:"pointer", width:"100%", maxWidth:320 }}>
+          All reports + formulas — ₹3,999/yr →
+        </button>
+        <div style={{ color:"#334155", fontSize:11, marginTop:14 }}>
+          Every project under ₹50 lakh is <span style={{ color:"#34d399", fontWeight:700 }}>free</span> — browse other formulations to see one.
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ maxWidth:720 }}>
+      <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:4 }}>
+        <h2 style={{ color:"#f1f5f9", fontSize:17, fontWeight:800 }}>{formula.name} — Project Report</h2>
+        {r.free && <span style={{ background:"#34d39922", color:"#34d399", border:"1px solid #34d39944", fontSize:9, fontWeight:800, padding:"2px 7px", borderRadius:99, letterSpacing:"0.06em" }}>FREE · PMEGP ELIGIBLE</span>}
+      </div>
+      <div style={{ color:"#64748b", fontSize:12, lineHeight:1.7, marginBottom:14 }}>
+        Indicative MSME project report for a {r.spec.label.toLowerCase()} unit, single shift, {PR_DAYS} working days.
+        Derived from this formulation's own raw-material cost. Verify machinery quotes and local prices before submitting to a bank.
+      </div>
+
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))", gap:9, marginBottom:14 }}>
+        {[["Project cost", PR_L(r.total), "#4f9cf9"],
+          ["Capacity / day", prRound(r.cap).toLocaleString("en-IN") + " " + U, "#a78bfa"],
+          ["Annual sales", PR_L(r.revenue / PR_LAKH), "#34d399"],
+          ["Net profit / yr", PR_L(r.profit / PR_LAKH), r.profit > 0 ? "#34d399" : "#f87171"],
+          ["Payback", r.payback ? r.payback.toFixed(1) + " yrs" : "—", "#fbbf24"],
+          ["Break-even", r.bep ? Math.round(r.bep) + "%" : "—", "#fb923c"]].map(([k, v, c]) => (
+          <div key={k} style={{ background:"#0a0f1e", border:"1px solid #1e293b", borderRadius:11, padding:"10px 12px" }}>
+            <div style={{ color:"#475569", fontSize:9, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.06em" }}>{k}</div>
+            <div style={{ color:c, fontSize:16, fontWeight:900, marginTop:3 }}>{v}</div>
+          </div>
+        ))}
+      </div>
+
+      <PRCard title="1 · Capital Investment (₹ lakh)">
+        <PRRow k="Plant & machinery" v={PR_L(r.mach)} />
+        <PRRow k="Electrification & erection" v={PR_L(r.elec)} />
+        <PRRow k="Laboratory & QC equipment" v={PR_L(r.lab)} />
+        <PRRow k={`Civil work & shed deposit (${r.spec.shed.toLocaleString("en-IN")} sq ft, rented)`} v={PR_L(r.civil)} />
+        <PRRow k="Furniture, computers & utilities" v={PR_L(r.furn)} />
+        <PRRow k="Preliminary & pre-operative expenses" v={PR_L(r.preop)} />
+        <PRRow k="Working capital (raw-material stock + 1.5 months outgo)" v={PR_L(r.wc)} />
+        <PRRow k="Total project cost" v={PR_L(r.total)} bold color="#4f9cf9" />
+        <div style={{ color:"#475569", fontSize:10.5, marginTop:8, lineHeight:1.6 }}>
+          Land cost is excluded, as PMEGP does not fund land. Rented or leased shed cost is admissible for up to 3 years.
+        </div>
+      </PRCard>
+
+      <PRCard title="2 · PMEGP Funding Pattern" accent="#34d399">
+        {r.pmegp.capped && (
+          <div style={{ background:"#fbbf2411", border:"1px solid #fbbf2433", borderRadius:8, padding:"8px 10px", marginBottom:9, color:"#fbbf24", fontSize:11, lineHeight:1.6 }}>
+            Project cost exceeds ₹50 lakh. Margin-money subsidy is computed on ₹50 lakh; the balance is normal bank finance without subsidy.
+          </div>
+        )}
+        <PRRow k="Admissible project cost (manufacturing)" v={PR_L(r.pmegp.admissible)} />
+        <PRRow k="Subsidy — rural, special category (35%)" v={PR_L(r.pmegp.rural35)} color="#34d399" />
+        <PRRow k="Subsidy — urban, general category (15%)" v={PR_L(r.pmegp.urban15)} color="#34d399" />
+        <PRRow k="Own contribution — general (10%)" v={PR_L(r.pmegp.general)} />
+        <PRRow k="Own contribution — special category (5%)" v={PR_L(r.pmegp.special)} />
+        <PRRow k="Balance financed by bank" v="Remainder of project cost" />
+        <div style={{ color:"#475569", fontSize:10.5, marginTop:8, lineHeight:1.6 }}>
+          Special category covers SC, ST, OBC, minorities, women, ex-servicemen, PH, NER and hill-state applicants.
+          Rates and ceilings are as notified by KVIC; confirm the current scheme guidelines on kviconline.gov.in before applying.
+        </div>
+      </PRCard>
+
+      <PRCard title="3 · Plant & Machinery" accent="#a78bfa">
+        {r.spec.mach_list.map((m, i) => (
+          <div key={i} style={{ display:"flex", gap:8, padding:"5px 0", color:"#94a3b8", fontSize:12 }}>
+            <span style={{ color:"#a78bfa" }}>▪</span>{m}
+          </div>
+        ))}
+        <div style={{ color:"#475569", fontSize:10.5, marginTop:8 }}>
+          Connected load approximately {r.spec.kw} kW. Obtain three quotations for the bank appraisal.
+        </div>
+      </PRCard>
+
+      <PRCard title="4 · Manpower (monthly)" accent="#fb923c">
+        {r.staff.map((s, i) => (
+          <PRRow key={i} k={`${s[0]} × ${s[1]}`} v={cur(s[1] * s[2])} />
+        ))}
+        <PRRow k="Total monthly salary" v={cur(r.salaryM)} bold />
+      </PRCard>
+
+      <PRCard title="5 · Cost of Production (per year)" accent="#f472b6">
+        <PRRow k={`Raw material + packaging (${cur(r.rmPack)}/${U})`} v={PR_L(r.rmY / PR_LAKH)} />
+        <PRRow k="Salaries & wages" v={PR_L(r.salaryY / PR_LAKH)} />
+        <PRRow k={`Power & fuel (${r.spec.kw} kW)`} v={PR_L(r.powerY / PR_LAKH)} />
+        <PRRow k="Rent" v={PR_L(r.rentY / PR_LAKH)} />
+        <PRRow k="Administration & overheads" v={PR_L(r.adminY / PR_LAKH)} />
+        <PRRow k="Repairs & maintenance" v={PR_L(r.repairs / PR_LAKH)} />
+        <PRRow k="Selling, freight & promotion" v={PR_L(r.selling / PR_LAKH)} />
+        <PRRow k={`Interest (${(PR_INTEREST * 100).toFixed(0)}% on indicative bank finance)`} v={PR_L(r.interest / PR_LAKH)} />
+        <PRRow k="Depreciation (10% on machinery)" v={PR_L(r.depn / PR_LAKH)} />
+        <PRRow k="Total cost of production" v={PR_L(r.costY / PR_LAKH)} bold />
+      </PRCard>
+
+      <PRCard title="6 · Profitability" accent="#34d399">
+        <PRRow k={`Production (${prRound(r.cap).toLocaleString("en-IN")} ${U}/day × ${PR_DAYS} days)`} v={Math.round(r.output).toLocaleString("en-IN") + " " + U} />
+        <PRRow k={`Ex-factory price (excl. GST)`} v={cur(r.sell) + " / " + U} />
+        <PRRow k="Gross annual sales" v={PR_L(r.revenue / PR_LAKH)} />
+        <PRRow k="Less: cost of production" v={PR_L(r.costY / PR_LAKH)} />
+        <PRRow k="Net profit before tax" v={PR_L(r.profit / PR_LAKH)} bold color={r.profit > 0 ? "#34d399" : "#f87171"} />
+        <PRRow k="Cash accrual (profit + depreciation)" v={PR_L(r.cash / PR_LAKH)} />
+        <PRRow k="Payback period" v={r.payback ? r.payback.toFixed(1) + " years" : "—"} bold color="#fbbf24" />
+        <PRRow k="Break-even (% of capacity)" v={r.bep ? Math.round(r.bep) + "%" : "—"} />
+        <PRRow k="Return on investment" v={r.total > 0 ? ((r.profit / (r.total * PR_LAKH)) * 100).toFixed(1) + "%" : "—"} />
+      </PRCard>
+
+      <PRCard title="7 · Approvals & Registrations" accent="#e879f9">
+        {["Udyam (MSME) registration", "GST registration", "State Pollution Control Board — Consent to Establish & Operate",
+          "Factory licence (if 10 or more workers with power)", "Local trade licence / panchayat NOC",
+          "Legal Metrology registration for packaged commodities",
+          ...(catId === "cosmetics" ? ["Cosmetic manufacturing licence (Cosmetics Rules 2020)"] : []),
+          ...(catId === "nutra" ? ["FSSAI licence under Nutraceutical Regulations"] : []),
+          ...(catId === "agro" ? ["CIB&RC registration and State licence under the Insecticides Act"] : []),
+          ...(catId === "pharma" ? ["Drug manufacturing licence (Form 25 / 28) and WHO-GMP"] : []),
+          ...(["coatings", "inks", "chemeng"].includes(catId) ? ["PESO licence and Fire NOC for solvent storage"] : []),
+        ].map((l, i) => (
+          <div key={i} style={{ display:"flex", gap:8, padding:"5px 0", color:"#94a3b8", fontSize:12 }}>
+            <span style={{ color:"#e879f9" }}>✓</span>{l}
+          </div>
+        ))}
+      </PRCard>
+
+      <div style={{ background:"linear-gradient(135deg,#fb923c14,#a78bfa14)", border:"1px solid #fb923c44", borderRadius:12, padding:"14px 16px", marginBottom:12 }}>
+        <div style={{ color:"#fb923c", fontWeight:800, fontSize:13, marginBottom:4 }}>Planning a bigger plant?</div>
+        <div style={{ color:"#94a3b8", fontSize:12, lineHeight:1.65, marginBottom:10 }}>
+          This free report is sized to fit the ₹50 lakh PMEGP budget. For ₹1 crore, ₹2 crore or a custom budget, get a full project profile
+          with larger capacity, machinery quotations, term-loan schedule and DSCR — prepared for this product.
+        </div>
+        <button onClick={() => window.open(RZP.process999, "_blank")}
+          style={{ background:"linear-gradient(135deg,#fb923c,#f59e0b)", border:"none", color:"#fff", fontWeight:800, fontSize:12.5, padding:"10px 20px", borderRadius:9, cursor:"pointer" }}>
+          Get project profile for higher budget — ₹999 →
+        </button>
+      </div>
+
+      <div style={{ color:"#334155", fontSize:10.5, lineHeight:1.7, padding:"4px 2px 10px" }}>
+        Disclaimer — figures are indicative estimates generated from this formulation's raw-material cost and typical
+        plant assumptions for the category. Machinery prices, rent, wages, utility tariffs and selling prices vary by
+        location and supplier. Obtain actual quotations and verify current PMEGP guidelines before submitting a loan
+        application. This is not a valuated or certified Detailed Project Report.
+      </div>
+    </div>
+  );
+}
+
 const Pill = ({label, color="#64748b"}) => (
   <span style={{background:color+"22",color,border:`1px solid ${color}44`,borderRadius:99,fontSize:9,fontWeight:700,padding:"2px 7px",letterSpacing:"0.05em",textTransform:"uppercase",whiteSpace:"nowrap"}}>{label}</span>
 );
@@ -4694,6 +5028,14 @@ function PharmaPanel({planKey, currency, onUpgrade}){
               <div style={{color:"#94a3b8",fontSize:13,lineHeight:1.7}}>{selected.process}</div>
             </div>
 
+            {/* MSME / PMEGP project report */}
+            {selected.ingredients&&(
+              <div style={{background:"#0a0f1e",border:"1px solid #1e293b",borderRadius:12,padding:14,marginBottom:14}}>
+                <div style={{color:"#f1f5f9",fontWeight:700,fontSize:13,marginBottom:10}}>📊 MSME / PMEGP Project Report</div>
+                <ProjectReport formula={selected} catId="pharma" currency={currency} planKey={planKey} unlockedFormulas={[]} onUpgrade={onUpgrade}/>
+              </div>
+            )}
+
             {/* CTA buttons */}
             <div style={{display:"flex",flexDirection:"column",gap:10}}>
               {isPaid?(
@@ -4967,6 +5309,14 @@ function ChemEngPanel({planKey, currency, onUpgrade}){
                 </div>
               )}
 
+              {/* MSME / PMEGP project report */}
+              {sel.ingredients&&(
+                <div style={{background:"#0a0f1e",border:"1px solid #1e293b",borderRadius:12,padding:16,marginBottom:14}}>
+                  <div style={{color:"#f1f5f9",fontWeight:700,fontSize:13,marginBottom:10}}>📊 MSME / PMEGP Project Report</div>
+                  <ProjectReport formula={sel} catId={"chemeng"} currency={currency} planKey={planKey} unlockedFormulas={[]} onUpgrade={onUpgrade}/>
+                </div>
+              )}
+
               {/* Request engineering quote */}
               <div style={{background:color+"11",border:`1px solid ${color}33`,borderRadius:12,padding:16,textAlign:"center"}}>
                 <div style={{color,fontWeight:700,fontSize:13,marginBottom:6}}>📐 Engineering Consultation</div>
@@ -5208,6 +5558,7 @@ export default function App(){
         ::-webkit-scrollbar-thumb{background:#334155;border-radius:4px;border:1px solid #0d1626}
         ::-webkit-scrollbar-thumb:hover{background:#475569}
         @keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes cfpBlink{0%,100%{opacity:1}50%{opacity:.3}}
         input,select,button{font-family:inherit}
       `}</style>
 
@@ -5343,8 +5694,8 @@ export default function App(){
           <div style={{flex:1,display:isMobile&&mobileView==="list"?"none":"flex",flexDirection:"column",minHeight:0,minWidth:0}}>
             <div style={{borderBottom:"1px solid #1e293b",display:"flex",padding:"0 12px",background:"#060b14",flexShrink:0}}>
               {isMobile&&<button onClick={()=>{setMobileView("list");setSelected(null);}} style={{background:"none",border:"none",color:"#4f9cf9",fontSize:20,cursor:"pointer",padding:"0 8px 0 0",flexShrink:0}}>☰</button>}
-              {[{id:"formula",l:"📋 Formula"},{id:"optimizer",l:isMobile?"🤖 AI":"🤖 AI Optimize"},{id:"batch",l:"⚖️ Batch"}].map(t=>(
-                <button key={t.id} onClick={()=>setRightTab(t.id)} style={{padding:"8px 12px",border:"none",background:"none",cursor:"pointer",color:rightTab===t.id?"#4f9cf9":"#475569",borderBottom:`2px solid ${rightTab===t.id?"#4f9cf9":"transparent"}`,fontWeight:rightTab===t.id?700:500,fontSize:11,transition:"all 0.2s",marginBottom:-1,whiteSpace:"nowrap"}}>{t.l}</button>
+              {[{id:"formula",l:"📋 Formula"},{id:"optimizer",l:isMobile?"🤖 AI":"🤖 AI Optimize"},{id:"batch",l:"⚖️ Batch"},{id:"project",l:isMobile?"📊 Project":"📊 Project Report",badge:true}].map(t=>(
+                <button key={t.id} onClick={()=>setRightTab(t.id)} style={{padding:"8px 12px",border:"none",background:"none",cursor:"pointer",color:rightTab===t.id?"#4f9cf9":"#475569",borderBottom:`2px solid ${rightTab===t.id?"#4f9cf9":"transparent"}`,fontWeight:rightTab===t.id?700:500,fontSize:11,transition:"all 0.2s",marginBottom:-1,whiteSpace:"nowrap"}}>{t.l}{t.badge&&<span style={{marginLeft:5,background:"#34d39922",color:"#34d399",border:"1px solid #34d39955",fontSize:7.5,fontWeight:900,padding:"1px 5px",borderRadius:99,letterSpacing:"0.06em",animation:"cfpBlink 1.3s ease-in-out infinite"}}>FREE</span>}</button>
               ))}
             </div>
             <div style={{flex:1,overflowY:"auto",padding:16,minWidth:0}}>
@@ -5361,6 +5712,7 @@ export default function App(){
                 setUnlockedFormulas(prev=>[...new Set([...prev,fid])]);
               }}/>}
               {selected&&rightTab==="optimizer"&&<AIOptimizer formula={selected} planKey={planKey} currency={currency} usage={usage} onUseQuota={useQuota} onUpgrade={handleUpgrade}/>}
+              {selected&&rightTab==="project"&&<ProjectReport formula={selected} catId={catId} currency={currency} planKey={planKey} unlockedFormulas={unlockedFormulas} onUpgrade={handleUpgrade}/>}
               {selected&&rightTab==="batch"&&(
                 (planKey==="free"&&!selected.free&&!unlockedFormulas.includes(selected.id))?(
                   <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",flex:1,padding:"40px 24px",textAlign:"center"}}>
