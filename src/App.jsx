@@ -3721,12 +3721,13 @@ const MP_MARKUP = { chemical: 2, machinery: 5 };
 const MP_UNITS = ["kg", "L", "MT", "piece", "set"];
 
 const MARKET = [
-  //{ code:"CFP-S-0001", kind:"chemical", product:"", grade:"", cas:"", hsn:"",
-    specs:"", packing:"", moq:"", unit:"kg", rate:0, lead:"", city:"", state:"",
-    tds:"", updated:"2027-01" }
-{ code:"CFP-M-0001", kind:"machinery", product:"", grade:"", cas:"", hsn:"",
-    specs:"", packing:"", moq:"1 set", unit:"set", rate:0, lead:"", city:"", state:"",
-    tds:"", updated:"2027-01" }
+  { code:"CFP-S-0001", kind:"chemical", product:"Titanium Dioxide Rutile", grade:"R-996",
+    cas:"13463-67-7", hsn:"3206", specs:"TiO2 min 93%, whiteness 97",
+    packing:"25 kg HDPE bag", moq:"1 MT", unit:"kg", rate:210, lead:"7 days",
+    city:"Bhopal", state:"MP", tds:"", updated:"2026-12" },
+
+  /* TEMPLATE — …
+  */
 ];
 
 const mpSell = (l) => Math.round(l.rate * (1 + (MP_MARKUP[l.kind] || 2) / 100) * 100) / 100;
